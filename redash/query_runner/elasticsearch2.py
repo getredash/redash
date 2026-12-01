@@ -59,6 +59,8 @@ class ElasticSearch2(BaseHTTPQueryRunner):
     def run_query(self, query, user):
         query, url, result_fields = self._build_query(query)
         response, error = self.get_response(url, http_method="post", json=query)
+        if error is not None:
+            return None, error
         query_results = response.json()
         data = self._parse_results(result_fields, query_results)
         error = None
@@ -101,6 +103,7 @@ class ElasticSearch2(BaseHTTPQueryRunner):
 
     def get_mappings(self):
         response, error = self.get_response("/_mappings")
+        self._handle_run_query_error(error)
         return self._parse_mappings(response.json())
 
     def get_schema(self, *args, **kwargs):

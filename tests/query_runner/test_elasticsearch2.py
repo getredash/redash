@@ -4,9 +4,66 @@ from redash.query_runner.elasticsearch2 import (
     ElasticSearch2,
     XPackSQLElasticSearch,
 )
+from redash.utils.requests_session import requests_or_ssrf
 
 
 class TestElasticSearch(TestCase):
+    @mock.patch("redash.query_runner.requests_session.request")
+    def test_run_query_returns_connection_error(self, request):
+        request.side_effect = requests_or_ssrf.RequestException("Connection refused")
+        runner = ElasticSearch2({"url": "https://elasticsearch.example.com"})
+
+        data, error = runner.run_query('{"index": "logs"}', None)
+
+        self.assertIsNone(data)
+        self.assertEqual(error, "Connection refused")
+
+    @mock.patch("redash.query_runner.requests_session.request")
+    def test_run_query_does_not_parse_failed_http_response(self, request):
+        response = request.return_value
+        response.status_code = 503
+        response.raise_for_status.side_effect = requests_or_ssrf.HTTPError("Service unavailable")
+        response.json.side_effect = ValueError("HTML error page is not JSON")
+        runner = ElasticSearch2({"url": "https://elasticsearch.example.com"})
+
+        data, error = runner.run_query('{"index": "logs"}', None)
+
+        self.assertIsNone(data)
+        self.assertIn("Failed to execute query", error)
+        response.json.assert_not_called()
+
+    @mock.patch("redash.query_runner.requests_session.request")
+    def test_get_schema_preserves_connection_error(self, request):
+        request.side_effect = requests_or_ssrf.RequestException("Connection refused")
+        runner = ElasticSearch2({"url": "https://elasticsearch.example.com"})
+
+        with self.assertRaisesRegex(Exception, "Connection refused"):
+            runner.get_schema()
+
+    @mock.patch("redash.query_runner.requests_session.request")
+    def test_get_schema_does_not_parse_failed_http_response(self, request):
+        response = request.return_value
+        response.status_code = 503
+        response.raise_for_status.side_effect = requests_or_ssrf.HTTPError("Service unavailable")
+        response.json.side_effect = ValueError("HTML error page is not JSON")
+        runner = ElasticSearch2({"url": "https://elasticsearch.example.com"})
+
+        with self.assertRaisesRegex(Exception, "Failed to execute query"):
+            runner.get_schema()
+        response.json.assert_not_called()
+
+    @mock.patch("redash.query_runner.requests_session.request")
+    def test_run_query_parses_successful_response(self, request):
+        response = request.return_value
+        response.status_code = 200
+        response.json.return_value = {"hits": {"hits": [{"_source": {"message": "hello"}}]}}
+        runner = ElasticSearch2({"url": "https://elasticsearch.example.com"})
+
+        data, error = runner.run_query('{"index": "logs"}', None)
+
+        self.assertIsNone(error)
+        self.assertEqual(data["rows"], [{"message": "hello"}])
+
     def test_parse_mappings(self):
         mapping_data = {
             "bank": {
