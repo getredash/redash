@@ -36,6 +36,7 @@ TYPES_MAP = {
 
 class ElasticSearch2(BaseHTTPQueryRunner):
     should_annotate_query = False
+    url_config_key = "url"
 
     @classmethod
     def name(cls):
@@ -46,7 +47,7 @@ class ElasticSearch2(BaseHTTPQueryRunner):
         self.syntax = "json"
 
     def get_response(self, url, auth=None, http_method="get", **kwargs):
-        url = "{}{}".format(self.configuration["url"], url)
+        url = "{}{}".format(self.configuration[self.url_config_key], url)
         headers = kwargs.pop("headers", {})
         headers["Accept"] = "application/json"
         return super().get_response(url, auth, http_method, headers=headers, **kwargs)
