@@ -59,9 +59,16 @@ class ElasticSearch2(BaseHTTPQueryRunner):
     def run_query(self, query, user):
         query, url, result_fields = self._build_query(query)
         response, error = self.get_response(url, http_method="post", json=query)
-        if error is not None:
+        if response is None:
             return None, error
-        query_results = response.json()
+        try:
+            query_results = response.json()
+        except ValueError:
+            if error is not None:
+                return None, error
+            raise
+        if error is not None and not (isinstance(query_results, dict) and "error" in query_results):
+            return None, error
         data = self._parse_results(result_fields, query_results)
         error = None
         return data, error

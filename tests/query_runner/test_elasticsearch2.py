@@ -19,7 +19,7 @@ class TestElasticSearch(TestCase):
         self.assertEqual(error, "Connection refused")
 
     @mock.patch("redash.query_runner.requests_session.request")
-    def test_run_query_does_not_parse_failed_http_response(self, request):
+    def test_run_query_preserves_http_error_with_invalid_json(self, request):
         response = request.return_value
         response.status_code = 503
         response.raise_for_status.side_effect = requests_or_ssrf.HTTPError("Service unavailable")
@@ -30,7 +30,32 @@ class TestElasticSearch(TestCase):
 
         self.assertIsNone(data)
         self.assertIn("Failed to execute query", error)
-        response.json.assert_not_called()
+        response.json.assert_called_once_with()
+
+    @mock.patch("redash.query_runner.requests_session.request")
+    def test_run_query_preserves_elasticsearch_error_details(self, request):
+        response = request.return_value
+        response.status_code = 400
+        response.raise_for_status.side_effect = requests_or_ssrf.HTTPError("Bad request")
+        response.json.return_value = {"error": "Unknown field in query"}
+        runner = ElasticSearch2({"url": "https://elasticsearch.example.com"})
+
+        with self.assertRaisesRegex(Exception, "Unknown field in query"):
+            runner.run_query('{"index": "logs"}', None)
+
+    @mock.patch("redash.query_runner.requests_session.request")
+    def test_run_query_preserves_http_error_without_elasticsearch_error(self, request):
+        response = request.return_value
+        response.status_code = 503
+        response.raise_for_status.side_effect = requests_or_ssrf.HTTPError("Service unavailable")
+        runner = ElasticSearch2({"url": "https://elasticsearch.example.com"})
+
+        for body in ({"message": "Service unavailable"}, [], {"hits": {"hits": []}}):
+            with self.subTest(body=body):
+                response.json.return_value = body
+                data, error = runner.run_query('{"index": "logs"}', None)
+                self.assertIsNone(data)
+                self.assertIn("Failed to execute query", error)
 
     @mock.patch("redash.query_runner.requests_session.request")
     def test_get_schema_preserves_connection_error(self, request):
