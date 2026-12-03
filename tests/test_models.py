@@ -443,6 +443,16 @@ class QueryOutdatedQueriesTest(BaseTestCase):
 
         self.assertIn(query, self.outdated_queries_at(now))
 
+    def test_active_window_applies_to_zero_interval(self):
+        now = utcnow()
+        query = self.create_scheduled_query(
+            interval=0,
+            active_days=[calendar.day_name[day] for day in range(7) if day != now.weekday()],
+        )
+        self.fake_previous_execution(query, hours=2)
+
+        self.assertNotIn(query, self.outdated_queries_at(now))
+
     def test_disables_schedules_with_one_active_hour_bound(self):
         query = self.create_scheduled_query(interval="600", active_start="09:00")
 

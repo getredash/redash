@@ -664,7 +664,7 @@ class Query(ChangeTrackingMixin, TimestampMixin, BelongsToOrgMixin, db.Model):
 
                 interval = query.schedule.get("interval")
                 if (
-                    interval
+                    interval is not None
                     and int(interval) < ACTIVE_WINDOW_MAX_INTERVAL
                     and not is_within_active_window(
                         now,
