@@ -5,7 +5,8 @@ import DatePicker from "antd/lib/date-picker";
 import TimePicker from "antd/lib/time-picker";
 import Select from "antd/lib/select";
 import Radio from "antd/lib/radio";
-import { capitalize, clone, isEqual, omitBy, isNil, isEmpty } from "lodash";
+import Tag from "antd/lib/tag";
+import { capitalize, clone, isEqual, omitBy, isNil, isEmpty, sortBy } from "lodash";
 import moment from "moment";
 import { secondsToInterval, durationHumanize, pluralize, IntervalEnum, localizeTime } from "@/lib/utils";
 import { wrap as wrapDialog, DialogPropType } from "@/components/DialogWrapper";
@@ -15,9 +16,32 @@ import "./ScheduleDialog.css";
 
 const WEEKDAYS_SHORT = moment.weekdaysShort();
 const WEEKDAYS_FULL = moment.weekdays();
+const WEEKDAYS_MIN = moment.weekdaysMin();
 const DATE_FORMAT = "YYYY-MM-DD";
 const HOUR_FORMAT = "HH:mm";
 const { Option, OptGroup } = Select;
+const DEFAULT_ACTIVE_HOURS = ["09:00", "18:00"];
+
+function browserTimezone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+function hasActiveWindow({ active_start: start, active_days: days }) {
+  return !!start || !isEmpty(days);
+}
+
+// Active hours and days are kept in the time zone of the person who set them, so that
+// windows don't shift across midnight or daylight saving time changes when converted to UTC.
+function withTimezone(schedule) {
+  return {
+    ...schedule,
+    timezone: hasActiveWindow(schedule) ? schedule.timezone || browserTimezone() : null,
+  };
+}
+
+function clearActiveWindow(schedule) {
+  return { ...schedule, active_start: null, active_end: null, active_days: null, timezone: null };
+}
 
 export function TimeEditor(props) {
   const [time, setTime] = useState(props.defaultValue);
@@ -121,6 +145,9 @@ class ScheduleDialog extends React.Component {
     if (newInterval !== IntervalEnum.WEEKS) {
       newSchedule.day_of_week = null;
     }
+    if ([IntervalEnum.MINUTES, IntervalEnum.HOURS].indexOf(newInterval) === -1) {
+      Object.assign(newSchedule, clearActiveWindow(newSchedule));
+    }
     if (
       (newInterval === IntervalEnum.DAYS || newInterval === IntervalEnum.WEEKS) &&
       (!this.state.minute || !this.state.hour)
@@ -158,6 +185,26 @@ class ScheduleDialog extends React.Component {
     };
   };
 
+  setActiveHoursToggle = (e) => {
+    const [start, end] = e.target.value ? DEFAULT_ACTIVE_HOURS : [null, null];
+    this.newSchedule = withTimezone({ ...this.state.newSchedule, active_start: start, active_end: end });
+  };
+
+  setActiveHours = (key, time) => {
+    this.newSchedule = { [key]: moment(time).format(HOUR_FORMAT) };
+  };
+
+  toggleActiveDay = (day, checked) => {
+    const days = (this.state.newSchedule.active_days || []).filter((d) => d !== day);
+    if (checked) {
+      days.push(day);
+    }
+    this.newSchedule = withTimezone({
+      ...this.state.newSchedule,
+      active_days: isEmpty(days) ? null : sortBy(days, (d) => WEEKDAYS_FULL.indexOf(d)),
+    });
+  };
+
   setUntilToggle = (e) => {
     const date = e.target.value ? moment().format(DATE_FORMAT) : null;
     this.setScheduleUntil(null, date);
@@ -189,8 +236,9 @@ class ScheduleDialog extends React.Component {
       minute,
       hour,
       seconds,
-      newSchedule: { until },
+      newSchedule: { until, active_start: activeStart, active_end: activeEnd, active_days: activeDays, timezone },
     } = this.state;
+    const supportsActiveWindow = [IntervalEnum.MINUTES, IntervalEnum.HOURS].indexOf(interval) !== -1;
 
     return (
       <Modal {...dialog.props} title="Refresh Schedule" className="schedule" onOk={() => this.save()}>
@@ -234,6 +282,60 @@ class ScheduleDialog extends React.Component {
                   </Radio.Button>
                 ))}
               </Radio.Group>
+            </div>
+          </div>
+        ) : null}
+        {supportsActiveWindow ? (
+          <div className="schedule-component multiline">
+            <h5>Active hours</h5>
+            <div className="active-hours" data-testid="active-hours">
+              <Radio.Group size="medium" value={!!activeStart} onChange={this.setActiveHoursToggle}>
+                <Radio value={false}>All day</Radio>
+                <Radio value>Between</Radio>
+              </Radio.Group>
+              {activeStart ? (
+                <div className="active-hours-range">
+                  <TimePicker
+                    size="small"
+                    allowClear={false}
+                    format={HOUR_FORMAT}
+                    minuteStep={5}
+                    value={moment(activeStart, HOUR_FORMAT)}
+                    onChange={(time) => this.setActiveHours("active_start", time)}
+                  />
+                  <span>and</span>
+                  <TimePicker
+                    size="small"
+                    allowClear={false}
+                    format={HOUR_FORMAT}
+                    minuteStep={5}
+                    value={moment(activeEnd, HOUR_FORMAT)}
+                    onChange={(time) => this.setActiveHours("active_end", time)}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        {supportsActiveWindow ? (
+          <div className="schedule-component multiline">
+            <h5>On days</h5>
+            <div className="active-days" data-testid="active-days">
+              {WEEKDAYS_FULL.map((day, index) => (
+                <Tag.CheckableTag
+                  key={day}
+                  checked={(activeDays || []).includes(day)}
+                  onChange={(checked) => this.toggleActiveDay(day, checked)}
+                >
+                  {WEEKDAYS_MIN[index]}
+                </Tag.CheckableTag>
+              ))}
+              {isEmpty(activeDays) ? <div className="hint">Every day</div> : null}
+              {timezone ? (
+                <div className="hint" data-testid="active-timezone">
+                  Active hours and days are in {timezone}
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}

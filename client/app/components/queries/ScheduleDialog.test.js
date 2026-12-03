@@ -166,6 +166,90 @@ describe("ScheduleDialog", () => {
     });
   });
 
+  describe("Active hours and days", () => {
+    function activeDayTags() {
+      return Array.from(findByTestID("active-days").querySelectorAll(".ant-tag-checkable"));
+    }
+
+    function checkedActiveDays() {
+      return activeDayTags()
+        .filter((tag) => tag.classList.contains("ant-tag-checkable-checked"))
+        .map((tag) => tag.textContent);
+    }
+
+    test("Not shown for daily and weekly schedules", () => {
+      renderDialog({ interval: 86400, time: "22:15" });
+      expect(findByTestID("active-hours")).toBeNull();
+      expect(findByTestID("active-days")).toBeNull();
+    });
+
+    test("Defaults to all day, every day", () => {
+      renderDialog({ interval: 300 });
+      expect(checkedRadio("active-hours")).toBe("All day");
+      expect(findByTestID("active-hours").querySelector(".ant-picker")).toBeNull();
+      expect(checkedActiveDays()).toEqual([]);
+      expect(findByTestID("active-days").textContent).toContain("Every day");
+      expect(findByTestID("active-timezone")).toBeNull();
+    });
+
+    test("Shows a saved window in its own time zone", () => {
+      renderDialog({
+        interval: 600,
+        active_start: "09:00",
+        active_end: "18:00",
+        active_days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+        timezone: "Asia/Seoul",
+      });
+      expect(checkedRadio("active-hours")).toBe("Between");
+      const inputs = Array.from(findByTestID("active-hours").querySelectorAll(".ant-picker input"));
+      expect(inputs.map((input) => input.value)).toEqual(["09:00", "18:00"]);
+      expect(checkedActiveDays()).toEqual(["Mo", "Tu", "We", "Th", "Fr"]);
+      expect(findByTestID("active-timezone").textContent).toContain("Asia/Seoul");
+    });
+
+    test("Saves active hours and days with the browser time zone", () => {
+      const onConfirm = jest.fn();
+      renderDialog({ interval: 600 }, { onConfirm });
+
+      fireEvent.click(findByTestID("active-hours").querySelectorAll(".ant-radio-wrapper")[1]);
+      const tags = activeDayTags();
+      fireEvent.click(tags[3]); // We
+      fireEvent.click(tags[1]); // Mo
+      clickModalButton(".ant-btn-primary");
+
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          interval: 600,
+          active_start: "09:00",
+          active_end: "18:00",
+          active_days: ["Monday", "Wednesday"],
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        })
+      );
+    });
+
+    test("Clears the window when switching to a daily schedule", () => {
+      const onConfirm = jest.fn();
+      renderDialog(
+        { interval: 600, active_start: "09:00", active_end: "18:00", active_days: ["Monday"], timezone: "Asia/Seoul" },
+        { onConfirm }
+      );
+
+      chooseInterval("1 day");
+      clickModalButton(".ant-btn-primary");
+
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          interval: 86400,
+          active_start: null,
+          active_end: null,
+          active_days: null,
+          timezone: null,
+        })
+      );
+    });
+  });
+
   describe("Adheres to user permissions", () => {
     test("Shows correct interval options", () => {
       const refreshOptions = [60, 300, 3600, 7200]; // 1 min, 5 min, 1 hour, 2 hours

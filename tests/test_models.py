@@ -135,6 +135,58 @@ class ShouldScheduleNextTest(TestCase):
         self.assertFalse(models.should_schedule_next(two_hours_ago, now, "3600", failures=32))
 
 
+class IsWithinActiveWindowTest(TestCase):
+    # 2026-12-02 is a Wednesday.
+    def at(self, value):
+        return date_parse(value)
+
+    def test_no_restrictions(self):
+        self.assertTrue(models.is_within_active_window(self.at("2026-12-02T03:00:00+00:00")))
+
+    def test_inside_and_outside_hours(self):
+        within = models.is_within_active_window
+        self.assertTrue(within(self.at("2026-12-02T09:00:00+00:00"), "09:00", "18:00"))
+        self.assertTrue(within(self.at("2026-12-02T12:30:00+00:00"), "09:00", "18:00"))
+        self.assertTrue(within(self.at("2026-12-02T18:00:59+00:00"), "09:00", "18:00"))
+        self.assertFalse(within(self.at("2026-12-02T08:59:59+00:00"), "09:00", "18:00"))
+        self.assertFalse(within(self.at("2026-12-02T18:01:00+00:00"), "09:00", "18:00"))
+
+    def test_hours_in_timezone(self):
+        # 00:30 UTC is 09:30 in Seoul.
+        now = self.at("2026-12-02T00:30:00+00:00")
+        self.assertTrue(models.is_within_active_window(now, "09:00", "18:00", timezone="Asia/Seoul"))
+        self.assertFalse(models.is_within_active_window(now, "09:00", "18:00"))
+
+    def test_days(self):
+        now = self.at("2026-12-02T12:00:00+00:00")
+        self.assertTrue(models.is_within_active_window(now, days=["Monday", "Wednesday"]))
+        self.assertFalse(models.is_within_active_window(now, days=["Saturday", "Sunday"]))
+
+    def test_days_in_timezone(self):
+        # Tuesday 23:00 UTC is already Wednesday 08:00 in Seoul.
+        now = self.at("2026-12-01T23:00:00+00:00")
+        self.assertTrue(models.is_within_active_window(now, days=["Wednesday"], timezone="Asia/Seoul"))
+        self.assertFalse(models.is_within_active_window(now, days=["Wednesday"]))
+
+    def test_window_across_midnight(self):
+        within = models.is_within_active_window
+        self.assertTrue(within(self.at("2026-12-02T23:00:00+00:00"), "22:00", "02:00"))
+        self.assertTrue(within(self.at("2026-12-03T01:30:00+00:00"), "22:00", "02:00"))
+        self.assertFalse(within(self.at("2026-12-02T12:00:00+00:00"), "22:00", "02:00"))
+
+    def test_window_across_midnight_belongs_to_start_day(self):
+        # Thursday 01:00 is part of the window that started on Wednesday at 22:00.
+        now = self.at("2026-12-03T01:00:00+00:00")
+        self.assertTrue(models.is_within_active_window(now, "22:00", "02:00", ["Wednesday"]))
+        self.assertFalse(models.is_within_active_window(now, "22:00", "02:00", ["Thursday"]))
+
+    def test_daylight_saving_time(self):
+        # New York is UTC-4 in July and UTC-5 in December, so 13:30 UTC is 09:30 and 08:30.
+        within = models.is_within_active_window
+        self.assertTrue(within(self.at("2026-07-01T13:30:00+00:00"), "09:00", "17:00", timezone="America/New_York"))
+        self.assertFalse(within(self.at("2026-12-02T13:30:00+00:00"), "09:00", "17:00", timezone="America/New_York"))
+
+
 class QueryOutdatedQueriesTest(BaseTestCase):
     def schedule(self, **kwargs):
         schedule = {"interval": None, "time": None, "until": None, "day_of_week": None}
@@ -324,6 +376,46 @@ class QueryOutdatedQueriesTest(BaseTestCase):
         query = self.create_scheduled_query(disabled=True)
         queries = models.Query.outdated_queries()
         self.assertNotIn(query, queries)
+
+    def test_active_hours_include_now(self):
+        now = utcnow()
+        query = self.create_scheduled_query(
+            interval="600",
+            active_start=(now - datetime.timedelta(hours=1)).strftime("%H:%M"),
+            active_end=(now + datetime.timedelta(hours=1)).strftime("%H:%M"),
+            timezone="UTC",
+        )
+        self.fake_previous_execution(query, hours=2)
+
+        self.assertIn(query, models.Query.outdated_queries())
+
+    def test_skips_queries_outside_active_hours(self):
+        now = utcnow()
+        query = self.create_scheduled_query(
+            interval="600",
+            active_start=(now + datetime.timedelta(hours=1)).strftime("%H:%M"),
+            active_end=(now + datetime.timedelta(hours=2)).strftime("%H:%M"),
+            timezone="UTC",
+        )
+        self.fake_previous_execution(query, hours=2)
+
+        self.assertNotIn(query, models.Query.outdated_queries())
+
+    def test_skips_queries_outside_active_days(self):
+        today = utcnow().weekday()
+        query = self.create_scheduled_query(
+            interval="600",
+            active_days=[calendar.day_name[day] for day in range(7) if day != today],
+        )
+        self.fake_previous_execution(query, hours=2)
+
+        self.assertNotIn(query, models.Query.outdated_queries())
+
+    def test_active_days_include_today(self):
+        query = self.create_scheduled_query(interval="600", active_days=[calendar.day_name[utcnow().weekday()]])
+        self.fake_previous_execution(query, hours=2)
+
+        self.assertIn(query, models.Query.outdated_queries())
 
 
 class QueryArchiveTest(BaseTestCase):
