@@ -244,15 +244,22 @@ describe("ScheduleDialog", () => {
       chooseInterval(label);
       clickModalButton(".ant-btn-primary");
 
-      expect(onConfirm).toHaveBeenCalledWith(
-        expect.objectContaining({
-          interval,
-          active_start: null,
-          active_end: null,
-          active_days: null,
-          timezone: null,
-        })
-      );
+      const saved = onConfirm.mock.calls[0][0];
+      expect(saved.interval).toBe(interval);
+      expect(saved).not.toHaveProperty("active_start");
+      expect(saved).not.toHaveProperty("active_end");
+      expect(saved).not.toHaveProperty("active_days");
+      expect(saved).not.toHaveProperty("timezone");
+    });
+
+    test("Saves schedules without a window without active window keys", () => {
+      const onConfirm = jest.fn();
+      renderDialog(null, { onConfirm });
+
+      chooseInterval("5 minutes");
+      clickModalButton(".ant-btn-primary");
+
+      expect(Object.keys(onConfirm.mock.calls[0][0]).sort()).toEqual(["day_of_week", "interval", "time"]);
     });
   });
 

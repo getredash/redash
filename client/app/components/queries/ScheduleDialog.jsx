@@ -39,8 +39,15 @@ function withTimezone(schedule) {
   };
 }
 
+const ACTIVE_WINDOW_KEYS = ["active_start", "active_end", "active_days", "timezone"];
+
 function clearActiveWindow(schedule) {
   return { ...schedule, active_start: null, active_end: null, active_days: null, timezone: null };
+}
+
+// Schedules without an active window are saved exactly as before, without empty active_* keys.
+function withoutEmptyActiveWindow(schedule) {
+  return omitBy(schedule, (value, key) => ACTIVE_WINDOW_KEYS.includes(key) && (isNil(value) || isEmpty(value)));
 }
 
 export function TimeEditor(props) {
@@ -221,7 +228,7 @@ class ScheduleDialog extends React.Component {
     // save if changed
     if (hasChanged()) {
       if (newSchedule.interval) {
-        this.props.dialog.close(clone(newSchedule));
+        this.props.dialog.close(withoutEmptyActiveWindow(newSchedule));
       } else {
         this.props.dialog.close(null);
       }

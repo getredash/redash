@@ -33,10 +33,6 @@ export const RefreshScheduleDefault = {
   time: null,
   day_of_week: null,
   until: null,
-  active_start: null,
-  active_end: null,
-  active_days: null,
-  timezone: null,
 };
 
 export const UserProfile = PropTypes.shape({
