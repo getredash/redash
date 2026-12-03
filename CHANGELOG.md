@@ -4,6 +4,7 @@
 
 ### Features and improvements
 
+- **Scheduling:** Schedules that refresh every few minutes or hours can be limited to active hours (for example 09:00–18:00, including windows that span midnight) and to selected days of the week. Active hours and days are kept in the time zone of the person who set them, so they follow daylight saving time ([#7941](https://github.com/getredash/redash/pull/7941)).
 - **Databricks:** Use the official Databricks SQL Connector for Python (`databricks-sql-connector`) instead of pyodbc with the Simba Spark ODBC driver. Connections and cursors are now closed after each query ([#7825](https://github.com/getredash/redash/pull/7825)).
 - **Databricks:** Add an optional "Catalog" setting. When set, it is the default catalog for queries and the schema browser lists that catalog's schemas; when empty, the workspace's default catalog is used ([#7825](https://github.com/getredash/redash/pull/7825)).
 
