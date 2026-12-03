@@ -177,8 +177,11 @@ describe("ScheduleDialog", () => {
         .map((tag) => tag.textContent);
     }
 
-    test("Not shown for daily and weekly schedules", () => {
-      renderDialog({ interval: 86400, time: "22:15" });
+    test.each([
+      [86400, null],
+      [604800, "Monday"],
+    ])("Not shown for a %i second schedule", (interval, dayOfWeek) => {
+      renderDialog({ interval, time: "22:15", day_of_week: dayOfWeek });
       expect(findByTestID("active-hours")).toBeNull();
       expect(findByTestID("active-days")).toBeNull();
     });
@@ -228,19 +231,22 @@ describe("ScheduleDialog", () => {
       );
     });
 
-    test("Clears the window when switching to a daily schedule", () => {
+    test.each([
+      ["1 day", 86400],
+      ["1 week", 604800],
+    ])('Clears the window when switching to "%s"', (label, interval) => {
       const onConfirm = jest.fn();
       renderDialog(
         { interval: 600, active_start: "09:00", active_end: "18:00", active_days: ["Monday"], timezone: "Asia/Seoul" },
         { onConfirm }
       );
 
-      chooseInterval("1 day");
+      chooseInterval(label);
       clickModalButton(".ant-btn-primary");
 
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
-          interval: 86400,
+          interval,
           active_start: null,
           active_end: null,
           active_days: null,

@@ -1,6 +1,6 @@
 import calendar
 import datetime
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from dateutil.parser import parse as date_parse
 
@@ -179,6 +179,13 @@ class IsWithinActiveWindowTest(TestCase):
         now = self.at("2026-12-03T01:00:00+00:00")
         self.assertTrue(models.is_within_active_window(now, "22:00", "02:00", ["Wednesday"]))
         self.assertFalse(models.is_within_active_window(now, "22:00", "02:00", ["Thursday"]))
+
+    def test_requires_both_bounds(self):
+        now = self.at("2026-12-02T12:00:00+00:00")
+        with self.assertRaises(ValueError):
+            models.is_within_active_window(now, start="09:00")
+        with self.assertRaises(ValueError):
+            models.is_within_active_window(now, end="18:00")
 
     def test_daylight_saving_time(self):
         # New York is UTC-4 in July and UTC-5 in December, so 13:30 UTC is 09:30 and 08:30.
@@ -387,7 +394,7 @@ class QueryOutdatedQueriesTest(BaseTestCase):
         )
         self.fake_previous_execution(query, hours=2)
 
-        self.assertIn(query, models.Query.outdated_queries())
+        self.assertIn(query, self.outdated_queries_at(now))
 
     def test_skips_queries_outside_active_hours(self):
         now = utcnow()
@@ -399,23 +406,49 @@ class QueryOutdatedQueriesTest(BaseTestCase):
         )
         self.fake_previous_execution(query, hours=2)
 
-        self.assertNotIn(query, models.Query.outdated_queries())
+        self.assertNotIn(query, self.outdated_queries_at(now))
+
+    def outdated_queries_at(self, now):
+        # Evaluate with the same clock the test used to build the window, so a test that runs
+        # across midnight or a minute boundary doesn't see a different day or time.
+        with mock.patch("redash.models.utils.utcnow", return_value=now):
+            return models.Query.outdated_queries()
 
     def test_skips_queries_outside_active_days(self):
-        today = utcnow().weekday()
+        now = utcnow()
         query = self.create_scheduled_query(
             interval="600",
-            active_days=[calendar.day_name[day] for day in range(7) if day != today],
+            active_days=[calendar.day_name[day] for day in range(7) if day != now.weekday()],
         )
         self.fake_previous_execution(query, hours=2)
 
-        self.assertNotIn(query, models.Query.outdated_queries())
+        self.assertNotIn(query, self.outdated_queries_at(now))
 
     def test_active_days_include_today(self):
-        query = self.create_scheduled_query(interval="600", active_days=[calendar.day_name[utcnow().weekday()]])
+        now = utcnow()
+        query = self.create_scheduled_query(interval="600", active_days=[calendar.day_name[now.weekday()]])
         self.fake_previous_execution(query, hours=2)
 
-        self.assertIn(query, models.Query.outdated_queries())
+        self.assertIn(query, self.outdated_queries_at(now))
+
+    def test_active_window_ignored_for_daily_schedules(self):
+        now = utcnow()
+        half_an_hour_ago = now - datetime.timedelta(minutes=30)
+        query = self.create_scheduled_query(
+            interval="86400",
+            time=half_an_hour_ago.strftime("%H:%M"),
+            active_days=[calendar.day_name[day] for day in range(7) if day != now.weekday()],
+        )
+        self.fake_previous_execution(query, days=1, minutes=30)
+
+        self.assertIn(query, self.outdated_queries_at(now))
+
+    def test_disables_schedules_with_one_active_hour_bound(self):
+        query = self.create_scheduled_query(interval="600", active_start="09:00")
+
+        models.Query.outdated_queries()
+
+        self.assertTrue(query.schedule.get("disabled"))
 
 
 class QueryArchiveTest(BaseTestCase):

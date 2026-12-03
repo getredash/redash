@@ -430,6 +430,10 @@ def should_schedule_next(previous_iteration, now, interval, time=None, day_of_we
     return now > next_iteration
 
 
+# Active hours and days only apply to schedules that refresh more than once a day.
+ACTIVE_WINDOW_MAX_INTERVAL = 24 * 60 * 60
+
+
 def _minutes_since_midnight(time_of_day):
     hour, minute = time_of_day.split(":")
     return int(hour) * 60 + int(minute)
@@ -442,8 +446,12 @@ def is_within_active_window(now, start=None, end=None, days=None, timezone=None)
     (as in ``calendar.day_name``), all in ``timezone`` (UTC when not set). Both ends of the
     time range are inclusive. When ``start`` is later than ``end`` the window spans midnight,
     and the part after midnight belongs to the day the window started on. Without any
-    restriction set, every moment is inside the window.
+    restriction set, every moment is inside the window. Setting only one of ``start`` and
+    ``end`` raises ``ValueError``.
     """
+    if bool(start) != bool(end):
+        raise ValueError("Both active_start and active_end must be set")
+
     local_now = now.astimezone(pytz.timezone(timezone) if timezone else pytz.utc)
     window_day = local_now
 
@@ -654,12 +662,17 @@ class Query(ChangeTrackingMixin, TimestampMixin, BelongsToOrgMixin, db.Model):
                     if schedule_until <= now:
                         continue
 
-                if not is_within_active_window(
-                    now,
-                    query.schedule.get("active_start"),
-                    query.schedule.get("active_end"),
-                    query.schedule.get("active_days"),
-                    query.schedule.get("timezone"),
+                interval = query.schedule.get("interval")
+                if (
+                    interval
+                    and int(interval) < ACTIVE_WINDOW_MAX_INTERVAL
+                    and not is_within_active_window(
+                        now,
+                        query.schedule.get("active_start"),
+                        query.schedule.get("active_end"),
+                        query.schedule.get("active_days"),
+                        query.schedule.get("timezone"),
+                    )
                 ):
                     continue
 
