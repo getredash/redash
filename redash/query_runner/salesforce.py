@@ -113,9 +113,14 @@ class Salesforce(BaseQueryRunner):
             if not DOMAIN_PATTERN.fullmatch(domain):
                 raise Exception("Invalid Salesforce domain: {}".format(domain))
             # simple-salesforce only uses the client credentials flow for a My Domain and
-            # otherwise fails with an unrelated message about security tokens.
-            if domain in ("login", "test"):
-                raise Exception("Client credentials need your My Domain (e.g. mycompany.my), not {}".format(domain))
+            # otherwise fails with an unrelated message about security tokens. It also appends
+            # ".salesforce.com" itself, so a full host name would never resolve.
+            if domain.lower() in ("login", "test") or domain.lower().endswith(".salesforce.com"):
+                raise Exception(
+                    "Client credentials need your My Domain without .salesforce.com (e.g. mycompany.my), not {}".format(
+                        domain
+                    )
+                )
             return SimpleSalesforce(
                 consumer_key=self.configuration["client_id"],
                 consumer_secret=self.configuration["client_secret"],
@@ -123,6 +128,10 @@ class Salesforce(BaseQueryRunner):
                 version=self.configuration.get("api_version", DEFAULT_API_VERSION),
             )
 
+        if not self.configuration.get("username") or not self.configuration.get("password"):
+            raise Exception(
+                "Missing Salesforce credentials: set username and password, or client_id, client_secret and domain"
+            )
         sf = SimpleSalesforce(
             username=self.configuration["username"],
             password=self.configuration["password"],

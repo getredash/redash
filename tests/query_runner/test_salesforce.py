@@ -87,6 +87,12 @@ class TestSalesforceClientCredentials(TestCase):
         self.assertEqual("user", simple_salesforce.call_args.kwargs["username"])
         self.assertNotIn("consumer_key", simple_salesforce.call_args.kwargs)
 
+    def test_no_credentials_at_all_explains_both_options(self, simple_salesforce):
+        with self.assertRaisesRegex(Exception, "set username and password, or client_id, client_secret and domain"):
+            Salesforce({})._get_sf()
+
+        simple_salesforce.assert_not_called()
+
     def test_incomplete_client_credentials_name_the_missing_fields(self, simple_salesforce):
         configuration = dict(CONFIGURATION, client_id="consumer-key", client_secret="", domain="mycompany.my")
 
@@ -104,7 +110,7 @@ class TestSalesforceClientCredentials(TestCase):
         simple_salesforce.assert_not_called()
 
     def test_generic_login_domains_are_rejected(self, simple_salesforce):
-        for domain in ("login", "test"):
+        for domain in ("login", "test", "LOGIN", "login.salesforce.com", "mycompany.my.salesforce.com"):
             with self.subTest(domain=domain):
                 with self.assertRaisesRegex(Exception, "My Domain"):
                     Salesforce(dict(CLIENT_CREDENTIALS_CONFIGURATION, domain=domain))._get_sf()
