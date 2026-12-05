@@ -135,7 +135,7 @@ class Salesforce(BaseQueryRunner):
         sf = SimpleSalesforce(
             username=self.configuration["username"],
             password=self.configuration["password"],
-            security_token=self.configuration["token"],
+            security_token=self.configuration.get("token", ""),
             domain="test" if self.configuration.get("sandbox", False) else None,
             version=self.configuration.get("api_version", DEFAULT_API_VERSION),
             client_id="Redash",

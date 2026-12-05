@@ -87,6 +87,11 @@ class TestSalesforceClientCredentials(TestCase):
         self.assertEqual("user", simple_salesforce.call_args.kwargs["username"])
         self.assertNotIn("consumer_key", simple_salesforce.call_args.kwargs)
 
+    def test_password_login_without_security_token(self, simple_salesforce):
+        Salesforce({"username": "user", "password": "pwd"})._get_sf()
+
+        self.assertEqual("", simple_salesforce.call_args.kwargs["security_token"])
+
     def test_no_credentials_at_all_explains_both_options(self, simple_salesforce):
         with self.assertRaisesRegex(Exception, "set username and password, or client_id, client_secret and domain"):
             Salesforce({})._get_sf()
