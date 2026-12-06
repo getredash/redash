@@ -27,6 +27,18 @@ def _table_name_from_select_element(elt):
             return t.name
 
 
+def _select_table_name(elt, result):
+    # get_final_froms() builds a compile state on every call. SQLAlchemy reuses one Compiled for every
+    # statement of the same structure, so name the table once per Compiled.
+    compiled = getattr(result.context, "compiled", None)
+    name = getattr(compiled, "_redash_table_name", None)
+    if name is None:
+        name = _table_name_from_select_element(elt)
+        if compiled is not None:
+            compiled._redash_table_name = name
+    return name
+
+
 @listens_for(Engine, "before_execute")
 def before_execute(conn, elt, multiparams, params):
     conn.info.setdefault("query_start_time", []).append(time.time())
@@ -40,7 +52,7 @@ def after_execute(conn, elt, multiparams, params, result):
     if action == "Select":
         name = "unknown"
         try:
-            name = _table_name_from_select_element(elt)
+            name = _select_table_name(elt, result)
         except Exception:
             logging.exception("Failed finding table name.")
     elif action in ["Update", "Insert", "Delete"]:
