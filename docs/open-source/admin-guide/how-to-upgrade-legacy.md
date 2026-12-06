@@ -6,7 +6,7 @@ sidebar:
 
 :::caution
 
-This instructions are for those who use our older instace that did not use Docker. If you use our new Docker based instance, check the [updated guide](/help/open-source/admin-guide/how-to-upgrade/).
+This instructions are for those who use our older instance that did not use Docker. If you use our new Docker based instance, check the [updated guide](/help/open-source/admin-guide/how-to-upgrade/).
 
 :::
 
