@@ -8,6 +8,7 @@ from flask_login import current_user
 from funcy import project
 from rq.job import JobStatus
 from rq.timeouts import JobTimeoutException
+from sqlalchemy.orm import selectinload
 
 from redash import models
 from redash.models.parameterized_query import ParameterizedQuery
@@ -212,7 +213,18 @@ def serialize_dashboard(obj, with_widgets=False, user=None, with_favorite_state=
     widgets = []
 
     if with_widgets:
-        for w in obj.widgets:
+        # Load every widget's visualization, query and its users and data source in a few IN queries,
+        # instead of one lazy load per widget and attribute.
+        widgets_query = obj.widgets.options(
+            selectinload(models.Widget.visualization)
+            .selectinload(models.Visualization.query_rel)
+            .options(
+                selectinload(models.Query.user),
+                selectinload(models.Query.last_modified_by),
+                selectinload(models.Query.data_source),
+            )
+        )
+        for w in widgets_query:
             if w.visualization_id is None:
                 widgets.append(serialize_widget(w))
             elif user and has_access(w.visualization.query_rel, user, view_only):
