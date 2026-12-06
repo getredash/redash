@@ -10,6 +10,8 @@ from redash import statsd_client
 
 metrics_logger = logging.getLogger("metrics")
 
+_NOT_FOUND = object()
+
 
 def _table_name_from_select_element(elt):
     t = elt.get_final_froms()[0]
@@ -31,8 +33,8 @@ def _select_table_name(elt, result):
     # get_final_froms() builds a compile state on every call. SQLAlchemy reuses one Compiled for every
     # statement of the same structure, so name the table once per Compiled.
     compiled = getattr(result.context, "compiled", None)
-    name = getattr(compiled, "_redash_table_name", None)
-    if name is None:
+    name = getattr(compiled, "_redash_table_name", _NOT_FOUND)
+    if name is _NOT_FOUND:
         name = _table_name_from_select_element(elt)
         if compiled is not None:
             compiled._redash_table_name = name
