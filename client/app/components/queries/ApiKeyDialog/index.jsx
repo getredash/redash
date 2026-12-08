@@ -3,6 +3,7 @@ import React, { useMemo, useState, useCallback } from "react";
 import PropTypes from "prop-types";
 import Modal from "antd/lib/modal";
 import Input from "antd/lib/input";
+import Alert from "antd/lib/alert";
 import Button from "antd/lib/button";
 import { wrap as wrapDialog, DialogPropType } from "@/components/DialogWrapper";
 import CodeBlock from "@/components/CodeBlock";
@@ -42,6 +43,24 @@ function ApiKeyDialog({ dialog, ...props }) {
 
   const csvResultsLabelId = useUniqueId("csv-results-label");
   const jsonResultsLabelId = useUniqueId("json-results-label");
+  const parameterizedResultsLabelId = useUniqueId("parameterized-results-label");
+
+  // The GET results endpoints only return a cached result whose query text matches the saved query
+  // text, which never happens once parameter values are applied. For parameterized queries show how
+  // to execute the query with parameter values instead.
+  const hasParameters = query.hasParameters();
+  const parameterizedRequestExample = useMemo(() => {
+    if (!hasParameters) {
+      return null;
+    }
+    const apiKey = query.is_safe ? query.api_key : "<your user API key>";
+    const body = JSON.stringify({ parameters: query.getParameters().getExecutionValues() });
+    return [
+      `curl -X POST "${clientConfig.basePath}api/queries/${query.id}/results?api_key=${apiKey}"`,
+      `  -H "Content-Type: application/json"`,
+      `  -d '${body.replace(/'/g, "'\\''")}'`,
+    ].join(" \\\n");
+  }, [hasParameters, query]);
 
   return (
     <Modal {...dialog.props} width={600} footer={<Button onClick={() => dialog.close(query)}>Close</Button>}>
@@ -59,18 +78,40 @@ function ApiKeyDialog({ dialog, ...props }) {
         </div>
 
         <h5>Example API Calls:</h5>
-        <div className="m-b-10">
-          <span id={csvResultsLabelId}>Results in CSV format:</span>
-          <CodeBlock aria-labelledby={csvResultsLabelId} copyable>
-            {csvUrl}
-          </CodeBlock>
-        </div>
-        <div>
-          <span id={jsonResultsLabelId}>Results in JSON format:</span>
-          <CodeBlock aria-labelledby={jsonResultsLabelId} copyable>
-            {jsonUrl}
-          </CodeBlock>
-        </div>
+        {hasParameters ? (
+          <div data-test="ParameterizedQueryApiExample">
+            {!query.is_safe && (
+              <Alert
+                className="m-b-10"
+                type="warning"
+                message="This query contains text parameters, so it can't be executed with the query API key. Use your user API key (from your profile page) instead."
+              />
+            )}
+            <span id={parameterizedResultsLabelId}>
+              This query has parameters, so its results have to be requested with a POST request that includes the
+              parameter values. The response contains either the query result or a job that can be polled at{" "}
+              <code>api/jobs/&lt;job id&gt;</code> until the result is ready:
+            </span>
+            <CodeBlock aria-labelledby={parameterizedResultsLabelId} copyable>
+              {parameterizedRequestExample}
+            </CodeBlock>
+          </div>
+        ) : (
+          <>
+            <div className="m-b-10">
+              <span id={csvResultsLabelId}>Results in CSV format:</span>
+              <CodeBlock aria-labelledby={csvResultsLabelId} copyable>
+                {csvUrl}
+              </CodeBlock>
+            </div>
+            <div>
+              <span id={jsonResultsLabelId}>Results in JSON format:</span>
+              <CodeBlock aria-labelledby={jsonResultsLabelId} copyable>
+                {jsonUrl}
+              </CodeBlock>
+            </div>
+          </>
+        )}
       </div>
     </Modal>
   );
@@ -82,6 +123,9 @@ ApiKeyDialog.propTypes = {
     id: PropTypes.number.isRequired,
     api_key: PropTypes.string,
     can_edit: PropTypes.bool,
+    is_safe: PropTypes.bool,
+    hasParameters: PropTypes.func.isRequired,
+    getParameters: PropTypes.func.isRequired,
   }).isRequired,
 };
 
