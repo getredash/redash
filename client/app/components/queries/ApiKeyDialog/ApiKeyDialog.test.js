@@ -55,8 +55,23 @@ describe("ApiKeyDialog", () => {
       'curl -X POST "https://redash.example.com/api/queries/2/results?api_key=abc"'
     );
     expect(example.textContent).toContain(`-d '{"parameters":{"n":5}}'`);
+    expect(example.textContent).toContain("api/queries/2/jobs/<job id>?api_key=abc");
     expect(screen.queryByText(/results\.csv/)).toBeNull();
     expect(example.querySelector(".ant-alert")).toBeNull();
+  });
+
+  test("uses a placeholder for parameters without a value", () => {
+    renderDialog(
+      new Query({
+        id: 4,
+        api_key: "abc",
+        query: "select {{ n }}",
+        is_safe: true,
+        options: { parameters: [{ name: "n", title: "n", type: "number" }] },
+      })
+    );
+
+    expect(parameterizedExample().textContent).toContain(`-d '{"parameters":{"n":"<value>"}}'`);
   });
 
   test("warns that the query API key can't be used for queries with text parameters", () => {
@@ -72,7 +87,8 @@ describe("ApiKeyDialog", () => {
 
     const example = parameterizedExample();
     expect(example.querySelector(".ant-alert")).not.toBeNull();
-    expect(example.textContent).toContain("api_key=<your user API key>");
+    expect(example.textContent).toContain("results?api_key=<your user API key>");
+    expect(example.textContent).toContain("jobs/<job id>?api_key=<your user API key>");
     expect(example.textContent).not.toContain("api_key=abc");
     expect(example.textContent).toContain(`-d '{"parameters":{"s":"it'\\''s"}}'`);
   });
