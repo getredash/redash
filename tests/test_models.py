@@ -123,6 +123,42 @@ class ShouldScheduleNextTest(TestCase):
             models.should_schedule_next(three_weeks_ago, now, three_week_interval, scheduled_time, "Thursday")
         )
 
+    def test_exact_time_every_x_weeks_when_last_run_was_before_the_scheduled_time(self):
+        # The query runs every week on Tuesday at 18:00 and last ran on a
+        # Thursday at 10:00, i.e. earlier in the day than the scheduled time.
+        # The next run is due on Tuesday, not on Monday.
+        previous = date_parse("2026-01-08 10:00")  # Thursday
+        schedule = "18:00"
+        one_week_interval = "604800"
+        self.assertFalse(
+            models.should_schedule_next(
+                previous, date_parse("2026-01-12 18:01"), one_week_interval, schedule, "Tuesday"
+            )
+        )
+        self.assertTrue(
+            models.should_schedule_next(
+                previous, date_parse("2026-01-13 18:01"), one_week_interval, schedule, "Tuesday"
+            )
+        )
+
+    def test_exact_time_every_x_weeks_with_day_change(self):
+        # The query runs every week on Monday at 23:59, and the last run
+        # started just after midnight, on Tuesday. The next run is due on the
+        # following Monday at 23:59, not at the start of that Monday.
+        previous = date_parse("2026-01-13 00:00:20")  # Tuesday
+        schedule = "23:59"
+        one_week_interval = "604800"
+        self.assertFalse(
+            models.should_schedule_next(
+                previous, date_parse("2026-01-19 00:00:30"), one_week_interval, schedule, "Monday"
+            )
+        )
+        self.assertTrue(
+            models.should_schedule_next(
+                previous, date_parse("2026-01-19 23:59:30"), one_week_interval, schedule, "Monday"
+            )
+        )
+
     def test_backoff(self):
         now = utcnow()
         two_hours_ago = now - datetime.timedelta(hours=2)
