@@ -141,6 +141,24 @@ class ShouldScheduleNextTest(TestCase):
             )
         )
 
+    def test_exact_time_every_x_weeks_when_last_run_was_earlier_on_the_scheduled_day(self):
+        # The query runs every week on Monday at 18:00 and last ran on a
+        # Monday at 10:00. Moving the previous run back one day crosses from
+        # Monday to Sunday; the next run is still due that Monday at 18:00.
+        previous = date_parse("2026-01-05 10:00")  # Monday
+        schedule = "18:00"
+        one_week_interval = "604800"
+        self.assertFalse(
+            models.should_schedule_next(
+                previous, date_parse("2026-01-05 17:59"), one_week_interval, schedule, "Monday"
+            )
+        )
+        self.assertTrue(
+            models.should_schedule_next(
+                previous, date_parse("2026-01-05 18:01"), one_week_interval, schedule, "Monday"
+            )
+        )
+
     def test_exact_time_every_x_weeks_with_day_change(self):
         # The query runs every week on Monday at 23:59, and the last run
         # started just after midnight, on Tuesday. The next run is due on the
