@@ -77,7 +77,7 @@ export default class AlertDestinations extends React.Component {
     const { alertId } = this.props;
     Promise.all([
       DestinationService.query(), // get all destinations
-      AlertSubscription.query({ alertId }), // get subcriptions per alert
+      AlertSubscription.query({ alertId }), // get subscriptions per alert
     ]).then(([dests, subs]) => {
       subs = subs.map(normalizeSub);
       this.setState({ dests, subs });
