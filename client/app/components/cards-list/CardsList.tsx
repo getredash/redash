@@ -5,6 +5,7 @@ import Input from "antd/lib/input";
 import Link from "@/components/Link";
 import PlainButton from "@/components/PlainButton";
 import EmptyState from "@/components/items-list/components/EmptyState";
+import { showDefaultLogo } from "@/lib/logoFallback";
 
 import "./CardsList.less";
 
@@ -32,7 +33,7 @@ function ListItem({ item, keySuffix }: ListItemProps) {
     onClick: item.onClick,
     children: (
       <>
-        <img alt={item.title} src={item.imgSrc} />
+        <img alt={item.title} src={item.imgSrc} onError={showDefaultLogo} />
         <h3>{item.title}</h3>
       </>
     ),
