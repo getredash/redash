@@ -10,11 +10,18 @@ describe("showDefaultLogo", () => {
     expect(image.getAttribute("src")).toBe("/static/images/redash_icon_small.png");
   });
 
-  test("does not retry if the Redash icon fails too", () => {
+  test("falls back again when a reused image gets another missing logo", () => {
     const image = document.createElement("img");
+    image.src = "/static/images/db-logos/first.png";
     showDefaultLogo({ currentTarget: image });
-    image.src = "/still-broken.png";
+    image.src = "/static/images/db-logos/second.png";
     showDefaultLogo({ currentTarget: image });
-    expect(image.getAttribute("src")).toBe("/still-broken.png");
+    expect(image.getAttribute("src")).toBe("/static/images/redash_icon_small.png");
+  });
+
+  test("does nothing if the Redash icon itself fails", () => {
+    const image = { getAttribute: () => "/static/images/redash_icon_small.png", src: "unchanged" };
+    showDefaultLogo({ currentTarget: image });
+    expect(image.src).toBe("unchanged");
   });
 });

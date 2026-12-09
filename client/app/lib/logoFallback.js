@@ -4,9 +4,10 @@ import defaultLogoUrl from "@/assets/images/redash_icon_small.png";
 // logo, which renders as a broken image. Show the Redash icon instead.
 export function showDefaultLogo(event) {
   const image = event.currentTarget;
-  if (image.dataset.defaultLogo) {
+  // Stop only when the Redash icon itself failed, so it cannot loop. A flag on
+  // the element would not work: React reuses image elements across list items.
+  if (image.getAttribute("src") === defaultLogoUrl) {
     return;
   }
-  image.dataset.defaultLogo = "true";
   image.src = defaultLogoUrl;
 }
