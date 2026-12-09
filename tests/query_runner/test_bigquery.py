@@ -82,11 +82,12 @@ class TestBigQueryQueryRunner(unittest.TestCase):
 
         with mock.patch.object(query_runner, "_get_project_datasets", return_value=datasets), mock.patch.object(
             query_runner, "run_query", side_effect=[(columns, None), ({"rows": []}, None)]
-        ):
+        ) as run_query:
             schema = query_runner.get_schema()
 
-        types = {column["name"]: column["type"] for column in schema[0]["columns"]}
+        columns_query = run_query.call_args_list[0].args[0]
+        self.assertIn("LEFT JOIN `dataset`.INFORMATION_SCHEMA.COLUMNS", columns_query)
         self.assertEqual(
-            types,
-            {"order_date": "DATE · partition", "customer_id": "INT64 · cluster 1", "address.city": "STRING"},
+            [(column["name"], column["type"]) for column in schema[0]["columns"]],
+            [("order_date", "DATE · partition"), ("customer_id", "INT64 · cluster 1"), ("address.city", "STRING")],
         )
