@@ -15,6 +15,7 @@ import ListItemAddon from "@/components/groups/ListItemAddon";
 import EmailSettingsWarning from "@/components/EmailSettingsWarning";
 import PlainButton from "@/components/PlainButton";
 import Tooltip from "@/components/Tooltip";
+import { showDefaultLogo } from "@/lib/logoFallback";
 
 import CloseOutlinedIcon from "@ant-design/icons/CloseOutlined";
 import Switch from "antd/lib/switch";
@@ -40,7 +41,7 @@ function ListItem({ destination: { name, type }, user, unsubscribe }) {
 
   return (
     <li className="destination-wrapper">
-      <img src={`${IMG_ROOT}/${type}.png`} className="destination-icon" alt={name} />
+      <img src={`${IMG_ROOT}/${type}.png`} className="destination-icon" alt={name} onError={showDefaultLogo} />
       <span className="flex-fill">{name}</span>
       {type === "email" && (
         <EmailSettingsWarning className="destination-warning" featureName="alert emails" mode="icon" />
@@ -112,7 +113,12 @@ export default class AlertDestinations extends React.Component {
         return {
           content: (
             <div className="destination-wrapper">
-              <img src={`${IMG_ROOT}/${item.type}.png`} className="destination-icon" alt={item.name} />
+              <img
+                src={`${IMG_ROOT}/${item.type}.png`}
+                className="destination-icon"
+                alt={item.name}
+                onError={showDefaultLogo}
+              />
               <span className="flex-fill">{item.name}</span>
               <ListItemAddon isSelected={isSelected} alreadyInGroup={alreadyInGroup} deselectedIcon="fa-plus" />
             </div>
