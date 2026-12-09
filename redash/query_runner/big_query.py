@@ -98,6 +98,17 @@ def _get_total_bytes_processed_for_resp(bq_response):
     return int(bq_response.get("totalBytesProcessed", "0"))
 
 
+def _get_column_type(row):
+    # Partition and clustering columns matter most when writing a query, but the
+    # schema browser sorts columns by name, so mark them in the type instead.
+    column_type = row["data_type"]
+    if row.get("is_partitioning_column") == "YES":
+        column_type += " · partition"
+    if row.get("clustering_ordinal_position"):
+        column_type += " · cluster {}".format(row["clustering_ordinal_position"])
+    return column_type
+
+
 class BigQuery(BaseSQLQueryRunner):
     noop_query = "SELECT 1"
 
@@ -308,9 +319,12 @@ class BigQuery(BaseSQLQueryRunner):
         datasets = self._get_project_datasets(project_id)
 
         query_base = """
-        SELECT table_schema, table_name, field_path, data_type, description
-        FROM `{dataset_id}`.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS
-        WHERE table_schema NOT IN ('information_schema')
+        SELECT p.table_schema, p.table_name, p.field_path, p.data_type, p.description,
+               c.is_partitioning_column, c.clustering_ordinal_position
+        FROM `{dataset_id}`.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS p
+        LEFT JOIN `{dataset_id}`.INFORMATION_SCHEMA.COLUMNS c
+          ON c.table_name = p.table_name AND c.column_name = p.field_path
+        WHERE p.table_schema NOT IN ('information_schema')
         """
 
         table_query_base = """
@@ -351,7 +365,7 @@ class BigQuery(BaseSQLQueryRunner):
                 schema[table_name]["columns"].append(
                     {
                         "name": row["field_path"],
-                        "type": row["data_type"],
+                        "type": _get_column_type(row),
                         "description": row["description"],
                     }
                 )
