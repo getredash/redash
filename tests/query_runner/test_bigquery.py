@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from redash.query_runner.big_query import BigQuery
 
@@ -43,3 +44,49 @@ class TestBigQueryQueryRunner(unittest.TestCase):
         expect = query
 
         self.assertEqual(query_runner.annotate_query(query, metadata), expect)
+
+    def test_get_schema_marks_partition_and_clustering_columns(self):
+        query_runner = BigQuery({"loadSchema": True, "projectId": "project"})
+        datasets = [{"datasetReference": {"datasetId": "dataset"}, "location": "US"}]
+        columns = {
+            "rows": [
+                {
+                    "table_schema": "dataset",
+                    "table_name": "orders",
+                    "field_path": "order_date",
+                    "data_type": "DATE",
+                    "description": None,
+                    "is_partitioning_column": "YES",
+                    "clustering_ordinal_position": None,
+                },
+                {
+                    "table_schema": "dataset",
+                    "table_name": "orders",
+                    "field_path": "customer_id",
+                    "data_type": "INT64",
+                    "description": None,
+                    "is_partitioning_column": "NO",
+                    "clustering_ordinal_position": 1,
+                },
+                {
+                    "table_schema": "dataset",
+                    "table_name": "orders",
+                    "field_path": "address.city",
+                    "data_type": "STRING",
+                    "description": None,
+                    "is_partitioning_column": None,
+                    "clustering_ordinal_position": None,
+                },
+            ]
+        }
+
+        with mock.patch.object(query_runner, "_get_project_datasets", return_value=datasets), mock.patch.object(
+            query_runner, "run_query", side_effect=[(columns, None), ({"rows": []}, None)]
+        ):
+            schema = query_runner.get_schema()
+
+        types = {column["name"]: column["type"] for column in schema[0]["columns"]}
+        self.assertEqual(
+            types,
+            {"order_date": "DATE · partition", "customer_id": "INT64 · cluster 1", "address.city": "STRING"},
+        )
