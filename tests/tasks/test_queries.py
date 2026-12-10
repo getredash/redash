@@ -32,6 +32,27 @@ def create_job(*args, **kwargs):
 @patch("redash.tasks.queries.execution.Job.fetch", side_effect=fetch_job)
 @patch("redash.tasks.queries.execution.Queue.enqueue", side_effect=create_job)
 class TestEnqueueTask(BaseTestCase):
+    def _job_timeout(self, enqueue, data_source_limit, global_limit):
+        query = self.factory.create_query(query_text="select %s, %s" % (data_source_limit, global_limit))
+        query.data_source.query_time_limit = data_source_limit
+        enqueue.reset_mock()
+        with patch("redash.settings.ADHOC_QUERY_TIME_LIMIT", global_limit):
+            enqueue_query(
+                query.query_text, query.data_source, query.user_id, False, None, {"Username": "x", "query_id": query.id}
+            )
+        return enqueue.call_args.kwargs["job_timeout"]
+
+    def test_data_source_time_limit_applies_when_no_global_limit(self, enqueue, _):
+        self.assertEqual(self._job_timeout(enqueue, 30, -1), 30)
+
+    def test_data_source_time_limit_cannot_loosen_global_limit(self, enqueue, _):
+        self.assertEqual(self._job_timeout(enqueue, 300, 60), 60)
+        self.assertEqual(self._job_timeout(enqueue, 10, 60), 10)
+
+    def test_no_data_source_time_limit_keeps_global_limit(self, enqueue, _):
+        self.assertEqual(self._job_timeout(enqueue, None, 60), 60)
+        self.assertEqual(self._job_timeout(enqueue, None, -1), -1)
+
     def test_multiple_enqueue_of_same_query(self, enqueue, _):
         query = self.factory.create_query()
 

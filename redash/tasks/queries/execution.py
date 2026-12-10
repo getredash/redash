@@ -29,6 +29,19 @@ def _unlock(query_hash, data_source_id):
     redis_connection.delete(_job_lock_id(query_hash, data_source_id))
 
 
+def _apply_data_source_time_limit(time_limit, data_source):
+    """Combine the global job timeout with the data source's own limit.
+
+    -1 (or None) means "no limit". A data source limit can only tighten the global one.
+    """
+    ds_limit = data_source.query_time_limit
+    if ds_limit is None or ds_limit <= 0:
+        return time_limit
+    if time_limit is None or time_limit <= 0:
+        return ds_limit
+    return min(time_limit, ds_limit)
+
+
 def enqueue_query(query, data_source, user_id, is_api_key=False, scheduled_query=None, metadata={}):
     query_hash = gen_query_hash(query)
     logger.info("Inserting job for %s with metadata=%s", query_hash, metadata)
@@ -80,6 +93,7 @@ def enqueue_query(query, data_source, user_id, is_api_key=False, scheduled_query
                     scheduled_query_id = None
 
                 time_limit = settings.dynamic_settings.query_time_limit(scheduled_query, user_id, data_source.org_id)
+                time_limit = _apply_data_source_time_limit(time_limit, data_source)
                 metadata["Queue"] = queue_name
 
                 queue = Queue(queue_name, connection=rq_redis_connection)
