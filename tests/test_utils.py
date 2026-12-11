@@ -152,6 +152,30 @@ def test_get_column_types_from_dataframe(mock_dataframe):
 
 
 @skip_condition
+@pytest.mark.parametrize(
+    "dtype, expected_type",
+    [
+        ("bool", TYPE_BOOLEAN),
+        ("int8", TYPE_INTEGER),
+        ("int16", TYPE_INTEGER),
+        ("int32", TYPE_INTEGER),
+        ("int64", TYPE_INTEGER),
+        ("uint8", TYPE_INTEGER),
+        ("uint32", TYPE_INTEGER),
+        ("uint64", TYPE_INTEGER),
+        ("Int64", TYPE_INTEGER),
+        ("float32", TYPE_FLOAT),
+        ("float64", TYPE_FLOAT),
+        ("Float64", TYPE_FLOAT),
+    ],
+)
+def test_get_column_types_from_dataframe_numeric_dtypes(dtype, expected_type):
+    df = pd.DataFrame({"col": pd.Series([1, 0], dtype=dtype)})
+    result = get_column_types_from_dataframe(df)
+    assert result == [{"name": "col", "friendly_name": "col", "type": expected_type}]
+
+
+@skip_condition
 def test_pandas_to_result(mock_dataframe):
     result = pandas_to_result(mock_dataframe)
 
