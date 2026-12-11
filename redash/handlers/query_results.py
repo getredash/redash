@@ -405,7 +405,10 @@ class QueryResultResource(BaseResource):
 
     @staticmethod
     def make_csv_response(query_result):
-        headers = {"Content-Type": f"text/csv; charset={settings.CSV_WRITER_ENCODING.upper()}"}
+        charset = {"cp932": "SHIFT_JIS", "ms932": "SHIFT_JIS"}.get(
+            settings.CSV_WRITER_ENCODING.lower(), settings.CSV_WRITER_ENCODING.upper()
+        )
+        headers = {"Content-Type": f"text/csv; charset={charset}"}
         body = serialize_query_result_to_dsv(query_result, ",").encode(
             settings.CSV_WRITER_ENCODING, errors=settings.CSV_WRITER_ERRORS
         )
