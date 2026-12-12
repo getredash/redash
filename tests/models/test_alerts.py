@@ -123,6 +123,12 @@ class TestAlertEvaluate(BaseTestCase):
         alert = self.create_alert(get_results(None))
         self.assertEqual(alert.evaluate(), Alert.UNKNOWN_STATE)
 
+    def test_evaluate_return_unknown_for_non_numeric_value_with_greater_than(self):
+        results = {"rows": [{"foo": "N/A"}], "columns": [{"name": "foo", "type": "STRING"}]}
+        alert = self.create_alert(results, value="100")
+        alert.options["op"] = ">"
+        self.assertEqual(alert.evaluate(), Alert.UNKNOWN_STATE)
+
 
 class TestNextState(TestCase):
     def test_numeric_value(self):
@@ -142,6 +148,21 @@ class TestNextState(TestCase):
     def test_boolean_value(self):
         self.assertEqual(Alert.TRIGGERED_STATE, next_state(OPERATORS.get("=="), False, "false"))
         self.assertEqual(Alert.TRIGGERED_STATE, next_state(OPERATORS.get("!="), False, "true"))
+
+    def test_non_numeric_value_with_ordering_operator_is_unknown(self):
+        # "N/A" > "100" and "" < "5" are true as string comparisons, but they say nothing
+        # about the threshold, so the alert must not trigger.
+        self.assertEqual(Alert.UNKNOWN_STATE, next_state(OPERATORS.get(">"), "N/A", "100"))
+        self.assertEqual(Alert.UNKNOWN_STATE, next_state(OPERATORS.get(">="), "N/A", "100"))
+        self.assertEqual(Alert.UNKNOWN_STATE, next_state(OPERATORS.get("<"), "", "5"))
+        self.assertEqual(Alert.UNKNOWN_STATE, next_state(OPERATORS.get("<="), "", "5"))
+        self.assertEqual(Alert.UNKNOWN_STATE, next_state(OPERATORS.get("greater than"), "N/A", "100"))
+        self.assertEqual(Alert.UNKNOWN_STATE, next_state(OPERATORS.get(">"), True, "false"))
+
+    def test_non_numeric_value_with_ordering_operator_and_numeric_threshold(self):
+        # The threshold can be saved as a JSON number (new alerts default to 1); "abc" > 5 used to raise TypeError.
+        self.assertEqual(Alert.UNKNOWN_STATE, next_state(OPERATORS.get(">"), "abc", 5))
+        self.assertEqual(Alert.UNKNOWN_STATE, next_state(OPERATORS.get("<"), "abc", 5.5))
 
 
 class TestAlertRenderTemplate(BaseTestCase):
