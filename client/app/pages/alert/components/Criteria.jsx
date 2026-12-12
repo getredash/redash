@@ -36,7 +36,11 @@ DisabledInput.propTypes = {
 };
 
 export default function Criteria({ columnNames, resultValues, alertOptions, onChange, editMode }) {
-  const columnValue = !isEmpty(resultValues) ? head(resultValues)[alertOptions.column] : null;
+  const isRowCount = alertOptions.selector === "count";
+  let columnValue = !isEmpty(resultValues) ? head(resultValues)[alertOptions.column] : null;
+  if (isRowCount) {
+    columnValue = resultValues.length;
+  }
   const invalidMessage = (() => {
     // bail if condition is valid for strings
     if (includes(VALID_STRING_CONDITIONS, alertOptions.op)) {
@@ -73,6 +77,12 @@ export default function Criteria({ columnNames, resultValues, alertOptions, onCh
         </code>
       </small>
     );
+  } else if (isRowCount) {
+    columnHint = (
+      <small className="alert-criteria-hint">
+        Row count is <code className="p-0">{toString(columnValue)}</code>
+      </small>
+    );
   } else if (alertOptions.selector === "min") {
     columnHint = (
       <small className="alert-criteria-hint">
@@ -107,28 +117,33 @@ export default function Criteria({ columnNames, resultValues, alertOptions, onCh
             <Select.Option value="max" label="max">
               max
             </Select.Option>
+            <Select.Option value="count" label="count">
+              row count
+            </Select.Option>
           </Select>
         ) : (
           <DisabledInput minWidth={60}>{alertOptions.selector}</DisabledInput>
         )}
       </div>
-      <div className="input-title">
-        <span className="input-label">Value column</span>
-        {editMode ? (
-          <Select
-            value={alertOptions.column}
-            onChange={(column) => onChange({ column })}
-            dropdownMatchSelectWidth={false}
-            style={{ minWidth: 100 }}
-          >
-            {columnNames.map((name) => (
-              <Select.Option key={name}>{name}</Select.Option>
-            ))}
-          </Select>
-        ) : (
-          <DisabledInput minWidth={70}>{alertOptions.column}</DisabledInput>
-        )}
-      </div>
+      {!isRowCount && (
+        <div className="input-title">
+          <span className="input-label">Value column</span>
+          {editMode ? (
+            <Select
+              value={alertOptions.column}
+              onChange={(column) => onChange({ column })}
+              dropdownMatchSelectWidth={false}
+              style={{ minWidth: 100 }}
+            >
+              {columnNames.map((name) => (
+                <Select.Option key={name}>{name}</Select.Option>
+              ))}
+            </Select>
+          ) : (
+            <DisabledInput minWidth={70}>{alertOptions.column}</DisabledInput>
+          )}
+        </div>
+      )}
       <div className="input-title">
         <span className="input-label">Condition</span>
         {editMode ? (

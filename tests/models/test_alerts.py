@@ -46,6 +46,43 @@ def get_results(value):
     return {"rows": [{"foo": value}], "columns": [{"name": "foo", "type": "STRING"}]}
 
 
+class TestAlertEvaluateRowCount(BaseTestCase):
+    def create_alert(self, rows, op, value, column="foo"):
+        result = self.factory.create_query_result(data={"rows": rows, "columns": [{"name": "foo", "type": "INTEGER"}]})
+        query = self.factory.create_query(latest_query_data_id=result.id)
+        return self.factory.create_alert(
+            query_rel=query, options={"selector": "count", "op": op, "column": column, "value": value}
+        )
+
+    def test_evaluates_number_of_rows(self):
+        rows = [{"foo": 1}, {"foo": 2}, {"foo": 3}]
+        self.assertEqual(self.create_alert(rows, ">", "2").evaluate(), Alert.TRIGGERED_STATE)
+        self.assertEqual(self.create_alert(rows, ">", "3").evaluate(), Alert.OK_STATE)
+
+    def test_empty_result_counts_as_zero(self):
+        self.assertEqual(self.create_alert([], ">", "0").evaluate(), Alert.OK_STATE)
+        self.assertEqual(self.create_alert([], "==", "0").evaluate(), Alert.TRIGGERED_STATE)
+
+    def test_ignores_column(self):
+        rows = [{"foo": None}, {"foo": "text"}]
+        alert = self.create_alert(rows, "==", "2", column="bar")
+        self.assertEqual(alert.evaluate(), Alert.TRIGGERED_STATE)
+        del alert.options["column"]
+        self.assertEqual(alert.evaluate(), Alert.TRIGGERED_STATE)
+        self.assertEqual(alert.render_template("{{QUERY_RESULT_VALUE}}"), "2")
+
+    def test_unknown_without_query_result(self):
+        query = self.factory.create_query(latest_query_data_id=None)
+        alert = self.factory.create_alert(
+            query_rel=query, options={"selector": "count", "op": ">", "column": "foo", "value": "0"}
+        )
+        self.assertEqual(alert.evaluate(), Alert.UNKNOWN_STATE)
+
+    def test_query_result_value_in_template_is_row_count(self):
+        alert = self.create_alert([{"foo": 7}, {"foo": 8}, {"foo": 9}], "==", "3")
+        self.assertEqual(alert.render_template("{{QUERY_RESULT_VALUE}}"), "3")
+
+
 class TestAlertEvaluate(BaseTestCase):
     def create_alert(self, results, column="foo", value="1"):
         result = self.factory.create_query_result(data=results)

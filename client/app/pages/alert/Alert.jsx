@@ -24,7 +24,9 @@ const MODES = {
   EDIT: 2,
 };
 
-const defaultNameBuilder = template("<%= query.name %>: <%= options.column %> <%= options.op %> <%= options.value %>");
+const defaultNameBuilder = template(
+  '<%= query.name %>: <%= options.selector === "count" ? "row count" : options.column %> <%= options.op %> <%= options.value %>'
+);
 
 export function getDefaultName(alert) {
   if (!alert.query) {
