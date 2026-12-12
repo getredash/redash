@@ -63,8 +63,12 @@ published and does not use parameters.
 
 Use the settings panel to configure your alert.
 
+- The **Selector** dropdown controls which value is evaluated: the value in the
+  first row (`first`), the smallest or largest value in the column (`min`,
+  `max`), or the number of rows the query returned (`row count`). A query that
+  returns no rows has a row count of 0.
 - The **Value column** dropdown controls which field of your query result will
-  be evaluated.
+  be evaluated. It is hidden for `row count`, which doesn't use a column.
 - The **Condition** dropdown controls the logical operation to be applied.
 - The **Threshold** text input will be compared against the _Value column_
   using the _Condition_ you specify.
@@ -73,9 +77,9 @@ Use the settings panel to configure your alert.
 
 :::note
 
-If a target query returns multiple records, Redash Alerts only see the first
-one. As you change the Value Column setting, the current value of that field in
-the top row is shown beneath it.
+With the `first` selector, if a target query returns multiple records, Redash
+Alerts only see the first one. As you change the settings, the value that will
+be evaluated is shown beneath them.
 
 :::
 
