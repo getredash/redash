@@ -405,6 +405,7 @@ class QueryResultResource(BaseResource):
 
     @staticmethod
     def make_csv_response(query_result):
+        # Browsers do not recognize the label cp932, so send SHIFT_JIS, which they decode as Windows-31J.
         charset = {"cp932": "SHIFT_JIS", "ms932": "SHIFT_JIS"}.get(
             settings.CSV_WRITER_ENCODING.lower(), settings.CSV_WRITER_ENCODING.upper()
         )

@@ -746,7 +746,7 @@ class TestQueryResultCSVResponse(BaseTestCase):
             rv = self._request_csv(data)
 
         self.assertEqual(rv.status_code, 200)
-        self.assertEqual(rv.headers["Content-Type"], "text/csv; charset=CP932")
+        self.assertEqual(rv.headers["Content-Type"], "text/csv; charset=SHIFT_JIS")
         self.assertEqual(rv.data, "name\r\n日本語\r\n".encode("cp932"))
 
     def test_renders_csv_with_configured_encoding_errors(self):
