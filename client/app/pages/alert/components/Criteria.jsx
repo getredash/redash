@@ -42,6 +42,11 @@ export default function Criteria({ columnNames, resultValues, alertOptions, onCh
     columnValue = resultValues.length;
   }
   const invalidMessage = (() => {
+    // the row count is always a number, so its threshold must be one for every condition
+    if (isRowCount) {
+      return isNaN(alertOptions.value) ? "Threshold must be a number." : null;
+    }
+
     // bail if condition is valid for strings
     if (includes(VALID_STRING_CONDITIONS, alertOptions.op)) {
       return null;
@@ -106,7 +111,7 @@ export default function Criteria({ columnNames, resultValues, alertOptions, onCh
             onChange={(selector) => onChange({ selector })}
             optionLabelProp="label"
             dropdownMatchSelectWidth={false}
-            style={{ width: 80 }}
+            style={{ minWidth: 80 }}
           >
             <Select.Option value="first" label="first">
               first
@@ -117,12 +122,12 @@ export default function Criteria({ columnNames, resultValues, alertOptions, onCh
             <Select.Option value="max" label="max">
               max
             </Select.Option>
-            <Select.Option value="count" label="count">
+            <Select.Option value="count" label="row count">
               row count
             </Select.Option>
           </Select>
         ) : (
-          <DisabledInput minWidth={60}>{alertOptions.selector}</DisabledInput>
+          <DisabledInput minWidth={60}>{isRowCount ? "row count" : alertOptions.selector}</DisabledInput>
         )}
       </div>
       {!isRowCount && (
