@@ -18,6 +18,12 @@ from redash.query_runner import (
 
 logger = logging.getLogger(__name__)
 
+# AggregateFunction columns hold ClickHouse's serialized intermediate state, which is
+# unreadable binary. Show a hint instead of the raw bytes. The pattern also catches states
+# nested in Array/Tuple/Map, but not SimpleAggregateFunction, which holds plain values.
+AGGREGATE_STATE_PLACEHOLDER = "<aggregate state, use finalizeAggregation() or -Merge>"
+AGGREGATE_STATE_TYPE_RE = re.compile(r"\bAggregateFunction\(")
+
 
 def split_multi_query(query):
     return [st for st in split_sql_statements(query) if st != ""]
@@ -171,6 +177,7 @@ class ClickHouse(BaseSQLQueryRunner):
 
         columns = []
         columns_int64 = []  # db converts value to string if its type equals UInt64
+        columns_aggregate_state = []
         columns_totals = {}
 
         meta = response.get("meta", [])
@@ -180,6 +187,9 @@ class ClickHouse(BaseSQLQueryRunner):
 
             if r["type"] in ("Int64", "UInt64", "Nullable(Int64)", "Nullable(UInt64)"):
                 columns_int64.append(column_name)
+            elif AGGREGATE_STATE_TYPE_RE.search(r["type"]):
+                columns_aggregate_state.append(column_name)
+                columns_totals[column_name] = AGGREGATE_STATE_PLACEHOLDER
             else:
                 columns_totals[column_name] = "Total" if column_type == TYPE_STRING else None
 
@@ -192,6 +202,8 @@ class ClickHouse(BaseSQLQueryRunner):
                     row[column] = int(row[column])
                 except TypeError:
                     row[column] = None
+            for column in columns_aggregate_state:
+                row[column] = AGGREGATE_STATE_PLACEHOLDER
 
         if "totals" in response:
             totals = response["totals"]
