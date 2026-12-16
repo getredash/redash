@@ -19,8 +19,10 @@ from redash.query_runner import (
 logger = logging.getLogger(__name__)
 
 # AggregateFunction columns hold ClickHouse's serialized intermediate state, which is
-# unreadable binary. Show a hint instead of the raw bytes.
+# unreadable binary. Show a hint instead of the raw bytes. The pattern also catches states
+# nested in Array/Tuple/Map, but not SimpleAggregateFunction, which holds plain values.
 AGGREGATE_STATE_PLACEHOLDER = "<aggregate state, use finalizeAggregation() or -Merge>"
+AGGREGATE_STATE_TYPE_RE = re.compile(r"\bAggregateFunction\(")
 
 
 def split_multi_query(query):
@@ -185,7 +187,7 @@ class ClickHouse(BaseSQLQueryRunner):
 
             if r["type"] in ("Int64", "UInt64", "Nullable(Int64)", "Nullable(UInt64)"):
                 columns_int64.append(column_name)
-            elif r["type"].startswith("AggregateFunction("):
+            elif AGGREGATE_STATE_TYPE_RE.search(r["type"]):
                 columns_aggregate_state.append(column_name)
                 columns_totals[column_name] = AGGREGATE_STATE_PLACEHOLDER
             else:
