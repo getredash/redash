@@ -38,7 +38,12 @@ class TestEnqueueTask(BaseTestCase):
         enqueue.reset_mock()
         with patch("redash.settings.ADHOC_QUERY_TIME_LIMIT", global_limit):
             enqueue_query(
-                query.query_text, query.data_source, query.user_id, False, None, {"Username": "x", "query_id": query.id}
+                query.query_text,
+                query.data_source,
+                query.user_id,
+                False,
+                None,
+                {"Username": "x", "query_id": query.id},
             )
         return enqueue.call_args.kwargs["job_timeout"]
 
