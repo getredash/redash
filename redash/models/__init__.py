@@ -124,6 +124,8 @@ class DataSource(BelongsToOrgMixin, db.Model):
     )
     queue_name = Column(db.String(255), default="queries")
     scheduled_queue_name = Column(db.String(255), default="scheduled_queries")
+    # Optional per data source limit (seconds) for query execution. NULL means "no data source specific limit".
+    query_time_limit = Column(db.Integer, nullable=True)
     created_at = Column(db.DateTime(True), default=db.func.now())
 
     data_source_groups = db.relationship("DataSourceGroup", back_populates="data_source", cascade="all")
@@ -156,6 +158,7 @@ class DataSource(BelongsToOrgMixin, db.Model):
             d["options"] = self.options.to_dict(mask_secrets=True)
             d["queue_name"] = self.queue_name
             d["scheduled_queue_name"] = self.scheduled_queue_name
+            d["query_time_limit"] = self.query_time_limit
             d["groups"] = self.groups
 
         if with_permissions_for is not None:
