@@ -344,6 +344,7 @@ default_query_runners = [
     "redash.query_runner.snowflake",
     "redash.query_runner.phoenix",
     "redash.query_runner.json_ds",
+    "redash.query_runner.tensorust_research",
     "redash.query_runner.cass",
     "redash.query_runner.dgraph",
     "redash.query_runner.azure_kusto",
