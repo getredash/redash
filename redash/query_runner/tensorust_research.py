@@ -1,6 +1,7 @@
 """Scheduled public research samples with stable item and coverage fields."""
 
 import re
+from datetime import datetime
 
 import yaml
 
@@ -52,6 +53,25 @@ COVERAGE_COLUMNS = (
 )
 
 
+def validate_record(record, columns):
+    """Check non-null feed values against the types Redash exposes to charts."""
+    for name, column_type in columns:
+        value = record.get(name)
+        if value is None:
+            continue
+        if column_type == TYPE_DATETIME:
+            datetime.fromisoformat(value)
+        elif column_type == TYPE_INTEGER:
+            # JSON booleans are int subclasses in Python.
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise ValueError()
+        elif column_type == TYPE_BOOLEAN:
+            if not isinstance(value, bool):
+                raise ValueError()
+        elif column_type == TYPE_STRING and not isinstance(value, str):
+            raise ValueError()
+
+
 def parse_research_query(query):
     try:
         options = yaml.safe_load(query)
@@ -75,7 +95,9 @@ def parse_research_query(query):
     for field in fields:
         value = options.get(field)
         limit = 350 if field == "target" else 100
-        if not isinstance(value, str) or not value.strip() or len(value) > limit or re.search(r"[\x00-\x1f]", value):
+        if not isinstance(value, str):
+            raise ValueError(f'Provide {field} as text. Quote YAML values such as "ON" or "01234".')
+        if not value.strip() or len(value) > limit or re.search(r"[\x00-\x1f]", value):
             raise ValueError(f"Provide a public {field} value of at most {limit} characters.")
         params[field] = value.strip()
 
@@ -95,6 +117,7 @@ class TensorustResearch(BaseHTTPQueryRunner):
         target: nasa
 
     Use view: coverage to see the observation timestamp, count and sample cap.
+    Quote values such as "ON" and "01234" to preserve the original text in YAML.
     """
 
     requires_url = False
@@ -127,7 +150,17 @@ class TensorustResearch(BaseHTTPQueryRunner):
 
         response, error = self.get_response(API + source, params=params, timeout=25, allow_redirects=False)
         if error is not None:
-            return None, "Public research feed is unavailable. Retry on a later refresh."
+            # Transport exception text can include the full URL and query fields.
+            if response is None:
+                return None, "Public research feed is unavailable. Check network access to tools.tensorust.com."
+            status = response.status_code
+            if 300 <= status < 400:
+                return None, f"Public research feed redirected (HTTP {status}). Redirects are disabled."
+            if status == 429 or status >= 500:
+                return None, f"Public research feed unavailable (HTTP {status}). Retry on a later refresh."
+            if status < 300:
+                return None, f"Unexpected public research feed status (HTTP {status})."
+            return None, f"Public research feed rejected the request (HTTP {status}). Check the query fields."
         try:
             data = response.json()
             items, coverage = data["items"], data["sample_status"]
@@ -138,6 +171,7 @@ class TensorustResearch(BaseHTTPQueryRunner):
                 or not isinstance(coverage.get("id"), str)
                 or not isinstance(coverage.get("observed_at"), str)
                 or coverage.get("item_count") != len(items)
+                or coverage.get("cap_reached") is None
                 or any(
                     not isinstance(item, dict)
                     or not isinstance(item.get("id"), str)
@@ -152,12 +186,16 @@ class TensorustResearch(BaseHTTPQueryRunner):
             warnings = coverage.get("warnings", [])
             if not isinstance(warnings, list) or not all(isinstance(warning, str) for warning in warnings):
                 raise ValueError()
+            coverage = {**coverage, "warnings": " ".join(warnings)}
+            validate_record(coverage, COVERAGE_COLUMNS)
+            for item in items:
+                validate_record(item, COMMON_COLUMNS + SOURCE_COLUMNS[source])
         except (AttributeError, KeyError, TypeError, ValueError):
             return None, "Invalid public research feed response."
 
         if view == "coverage":
             columns = COVERAGE_COLUMNS
-            records = [{**coverage, "warnings": " ".join(warnings)}]
+            records = [coverage]
         else:
             columns = COMMON_COLUMNS + SOURCE_COLUMNS[source]
             records = items

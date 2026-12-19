@@ -108,8 +108,66 @@ class TestTensorustResearch(TestCase):
         self.assertIsNone(result)
         self.assertIsNotNone(error)
 
+    def test_yaml_scalars_need_quotes(self):
+        for location in ("ON", "90210", "01234", "23.5"):
+            with self.subTest(location=location):
+                query = self.query.replace("United States", location)
+                result, error, request = self.run_mocked(sample(), query)
+                self.assertIsNone(result)
+                self.assertIn("Quote", error)
+                request.assert_not_called()
+                _, error, request = self.run_mocked(sample(), self.query.replace("United States", f'"{location}"'))
+                self.assertIsNone(error)
+                self.assertEqual(request.call_args.kwargs["params"]["location"], location)
+
+    def test_invalid_coverage_types(self):
+        for field, value in (
+            ("item_count", True),
+            ("item_count", 1.0),
+            ("cap_reached", 1),
+            ("cap_reached", None),
+            ("review_url", []),
+            ("upgrade_url", 1),
+            ("warnings", ["note", 3]),
+            ("observed_at", "not a date"),
+        ):
+            with self.subTest(field=field, value=value):
+                data = sample()
+                data["sample_status"][field] = value
+                if field == "observed_at":
+                    data["items"][0][field] = value
+                result, error, _ = self.run_mocked(data, self.query + "\nview: coverage")
+                self.assertIsNone(result)
+                self.assertIn("Invalid", error)
+
+    def test_invalid_item_types(self):
+        for field, value in (
+            ("likes", True),
+            ("comments", "10"),
+            ("comments", 1.5),
+            ("title", []),
+            ("profile", 3),
+            ("published_at", "yesterday"),
+        ):
+            with self.subTest(field=field, value=value):
+                data = sample("instagram-posts", {field: value})
+                result, error, _ = self.run_mocked(data, "source: instagram-posts\ntarget: example")
+                self.assertIsNone(result)
+                self.assertIn("Invalid", error)
+
+    def test_http_errors(self):
+        for status in (204, 302, 400, 429, 503):
+            with self.subTest(status=status):
+                response = Mock(status_code=status)
+                with patch.object(self.runner, "get_response", return_value=(response, "Failed to execute query.")):
+                    result, error = self.runner.run_query(self.query, None)
+                self.assertIsNone(result)
+                self.assertIn(f"HTTP {status}", error)
+                self.assertEqual("Retry" in error, status in (429, 503))
+
     def test_unavailable_source(self):
-        with patch.object(self.runner, "get_response", return_value=(None, "503")):
+        with patch.object(self.runner, "get_response", return_value=(None, "timeout for ?keywords=private")):
             result, error = self.runner.run_query(self.query, None)
         self.assertIsNone(result)
         self.assertIn("unavailable", error)
+        self.assertNotIn("private", error)
