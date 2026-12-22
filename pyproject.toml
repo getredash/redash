@@ -71,7 +71,7 @@ dependencies = [
     "ua-parser==1.0.2",
     "urllib3==2.8.0",
     "user-agents==2.2.0",
-    "werkzeug==3.1.8",
+    "werkzeug==3.1.9",
     "wtforms==3.2.2",
     "xlsxwriter==3.2.9",
     "tzlocal==5.4.4",
