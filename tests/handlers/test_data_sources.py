@@ -198,12 +198,13 @@ class TestUnsupportedDataSource(BaseTestCase):
 
     def test_is_listed(self):
         supported = self.factory.data_source
-        rv = self.make_request("get", "/api/data_sources", user=self.admin)
+        for user in (self.admin, self.factory.user):
+            rv = self.make_request("get", "/api/data_sources", user=user)
 
-        self.assertEqual(rv.status_code, 200)
-        self.assertEqual(
-            {ds["id"]: ds["unsupported"] for ds in rv.json}, {supported.id: False, self.data_source.id: True}
-        )
+            self.assertEqual(rv.status_code, 200)
+            self.assertEqual(
+                {ds["id"]: ds["unsupported"] for ds in rv.json}, {supported.id: False, self.data_source.id: True}
+            )
 
     def test_get_returns_it_without_options(self):
         rv = self.make_request("get", self.path, user=self.admin)

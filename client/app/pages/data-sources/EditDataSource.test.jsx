@@ -27,16 +27,24 @@ describe("EditDataSource with an unsupported data source", () => {
     expect(screen.queryByText("Test Connection")).toBeNull();
   });
 
-  test("deletes it after a confirmation", async () => {
+  test("deletes it after a confirmation, and can be used again when that fails", async () => {
+    let failDelete;
+    DataSource.delete.mockReturnValue(new Promise((resolve, reject) => (failDelete = reject)));
     render(<EditDataSource dataSourceId="1" />);
+    const pageButton = await screen.findByRole("button", { name: "Delete" });
+    const isLoading = () => pageButton.classList.contains("ant-btn-loading");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(pageButton);
     await screen.findByText("Are you sure you want to delete this data source?");
     expect(DataSource.delete).not.toHaveBeenCalled();
+    expect(isLoading()).toBe(true);
 
-    const deleteButtons = screen.getAllByRole("button", { name: "Delete" });
+    const deleteButtons = screen.getAllByRole("button", { name: /Delete/ });
     fireEvent.click(deleteButtons[deleteButtons.length - 1]);
-
     await waitFor(() => expect(DataSource.delete).toHaveBeenCalledWith(dataSource));
+    expect(isLoading()).toBe(true);
+
+    failDelete(new Error("failed"));
+    await waitFor(() => expect(isLoading()).toBe(false));
   });
 });

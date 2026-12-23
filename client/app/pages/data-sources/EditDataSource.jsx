@@ -31,6 +31,7 @@ export class EditDataSource extends React.Component {
     dataSource: null,
     type: null,
     loading: true,
+    deleting: false,
   };
 
   componentDidMount() {
@@ -138,8 +139,13 @@ export class EditDataSource extends React.Component {
     );
   }
 
+  deleteUnsupported = () => {
+    this.setState({ deleting: true });
+    this.deleteDataSource(() => this.setState({ deleting: false }));
+  };
+
   renderUnsupported() {
-    const { dataSource } = this.state;
+    const { dataSource, deleting } = this.state;
 
     return (
       <div className="row" data-test="UnsupportedDataSource">
@@ -154,7 +160,7 @@ export class EditDataSource extends React.Component {
             message="This data source is not supported"
             description={`The query runner for type "${dataSource.type}" is not available: it was removed, disabled, or its dependencies are not installed. Queries that use this data source can't run and its settings can't be edited.`}
           />
-          <Button type="danger" className="w-100" onClick={() => this.deleteDataSource(() => {})}>
+          <Button type="danger" className="w-100" loading={deleting} onClick={this.deleteUnsupported}>
             Delete
           </Button>
         </div>
