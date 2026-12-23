@@ -13,6 +13,7 @@ from redash.query_runner import (
     TYPE_STRING,
     BaseQueryRunner,
     guess_type,
+    has_leading_zeros,
     register,
 )
 from redash.utils import json_loads
@@ -123,6 +124,12 @@ def parse_worksheet(worksheet):
     if len(worksheet) > 1:
         for j, value in enumerate(worksheet[HEADER_INDEX + 1]):
             columns[j]["type"] = guess_type(value)
+
+        # The first row alone doesn't tell: a column of ZIP codes can start with 10001 and contain 02134.
+        for row in worksheet[HEADER_INDEX + 2 :]:
+            for column, value in zip(columns, row):
+                if column["type"] in (TYPE_INTEGER, TYPE_FLOAT) and has_leading_zeros(value):
+                    column["type"] = TYPE_STRING
 
     column_types = [c["type"] for c in columns]
     rows = [dict(zip(column_names, _value_eval_list(row, column_types))) for row in worksheet[HEADER_INDEX + 1 :]]
