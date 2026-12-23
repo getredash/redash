@@ -26,6 +26,7 @@ try:
     import google.auth
     from apiclient.discovery import build
     from apiclient.errors import HttpError  # noqa: F401
+    from google.auth import impersonated_credentials
     from google.oauth2.service_account import Credentials
 
     enabled = True
@@ -115,7 +116,16 @@ class BigQuery(BaseSQLQueryRunner):
             "type": "object",
             "properties": {
                 "projectId": {"type": "string", "title": "Project ID"},
-                "jsonKeyFile": {"type": "string", "title": "JSON Key File (ADC is used if omitted)"},
+                "jsonKeyFile": {
+                    "type": "string",
+                    "title": "JSON Key File (ADC is used if omitted)",
+                    "allowClear": True,
+                },
+                "impersonatedServiceAccount": {
+                    "type": "string",
+                    "title": "Service Account Email to Impersonate (ADC only, no JSON key)",
+                    "pattern": r"^([a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.gserviceaccount\.com)?$",
+                },
                 "totalMBytesProcessedLimit": {
                     "type": "number",
                     "title": "Scanned Data Limit (MB)",
@@ -142,9 +152,14 @@ class BigQuery(BaseSQLQueryRunner):
                 },
             },
             "required": ["projectId"],
+            "not": {
+                "required": ["jsonKeyFile", "impersonatedServiceAccount"],
+                "properties": {"impersonatedServiceAccount": {"minLength": 1}},
+            },
             "order": [
                 "projectId",
                 "jsonKeyFile",
+                "impersonatedServiceAccount",
                 "loadSchema",
                 "useStandardSql",
                 "location",
@@ -169,10 +184,18 @@ class BigQuery(BaseSQLQueryRunner):
             "https://www.googleapis.com/auth/drive",
         ]
 
-        try:
+        target = self.configuration.get("impersonatedServiceAccount")
+        if "jsonKeyFile" in self.configuration:
+            if target:
+                raise ValueError("Remove the JSON key before enabling service account impersonation.")
             key = json_loads(b64decode(self.configuration["jsonKeyFile"]))
             creds = Credentials.from_service_account_info(key, scopes=scopes)
-        except KeyError:
+        elif target:
+            source, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+            creds = impersonated_credentials.Credentials(
+                source_credentials=source, target_principal=target, target_scopes=scopes
+            )
+        else:
             creds = google.auth.default(scopes=scopes)[0]
 
         return build("bigquery", "v2", credentials=creds, cache_discovery=False)

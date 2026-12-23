@@ -4,9 +4,23 @@ title: BigQuery
 
 ### Data Source Setup Screen
 
-On the BigQuery Data Source setup screen, the **Project ID** and **JSON Key File** are always required. You can get a key file when you create a new service account with Google (details below).
+Enter the **Project ID** where Redash should run BigQuery jobs. Choose one authentication method per data source.
 
-![](/assets/images/docs/gitbook/bigquery_mandatories.PNG)
+| Authentication | JSON Key File | Service Account Email to Impersonate |
+| --- | --- | --- |
+| Existing service account key | Upload the key | Leave blank |
+| Application Default Credentials (ADC) | Leave empty | Leave blank |
+| Service account impersonation via ADC | Leave empty | Enter the target service account email |
+
+### Use a different service account per data source
+
+Configure [ADC](https://cloud.google.com/docs/authentication/application-default-credentials) on the Redash workers, for example with Workload Identity Federation. Enable the IAM Service Account Credentials API and grant the worker identity `iam.serviceAccounts.getAccessToken` on each intended target service account. Limit this grant to the individual accounts. A shared worker can impersonate every account it is authorized to use.
+
+Enter a target such as `reader@example.iam.gserviceaccount.com`. When migrating an existing connection, click **Remove saved file** before saving the target. Redash requests short-lived credentials for that account. If impersonation fails, the query fails.
+
+Save the data source and click **Test Connection**. Run `SELECT SESSION_USER()` without cached results to check the effective identity. Removing a saved file does not revoke the key in Google Cloud. Check for other users of the key before disabling it.
+
+### Query settings
 
 - If your database schema exceeds 5000 tokens, untick the **Load Schema** box to stop Redash from loading it to the Query Editor screen. Many browsers will slow down or crash if the schema is too big.
 
@@ -18,28 +32,8 @@ On the BigQuery Data Source setup screen, the **Project ID** and **JSON Key File
 
 - The **Maximum Billing Tier** is an integer number that Redash can pass along to BigQuery via their API. See [their documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/Job#jobconfigurationquery) for more info.
 
-### How to create a Google Service Account?
+### BigQuery permissions
 
-1. Open the [API Credentials Page](https://console.cloud.google.com/apis/credentials). If prompted, select or create a project.
-2. Click the "Create credentials" button. On the dropdown that appears, chose "Service account key".
-3. On the following page, use the dropdown to select the project you elected in step 1. For role select `BigQuery Admin` from the tree menu.
-4. Under key type, select JSON and hit "Create"
+Grant the effective identity permission to run jobs in the project and read the relevant datasets. Typical predefined roles are BigQuery Job User on the job project and BigQuery Data Viewer on the datasets. See [BigQuery query permissions](https://cloud.google.com/bigquery/docs/running-queries#required_permissions) for details.
 
-A `.json` file will then download to your computer. Use this when setting up your Data Source.
-
-### BigQuery Permissions and Roles
-
-If you’re using the predefined roles in BigQuery, you need to use the admin
-role since it's the only one that can create queries and list tables.
-
-Want to create your own role? The permissions you need to assign are:
-
-- bigquery.jobs.create
-- bigquery.jobs.get
-- bigquery.jobs.update
-- bigquery.datasets.get
-- bigquery.tables.list
-- bigquery.tables.get
-- bigquery.tables.getData
-
-###
+If you use a key file, follow Google's [service account key instructions](https://cloud.google.com/iam/docs/keys-create-delete) and upload the JSON file to the data source.
