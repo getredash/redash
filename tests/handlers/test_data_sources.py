@@ -185,6 +185,71 @@ class TestDataSourceResourceDelete(BaseTestCase):
         self.assertIsNone(DataSource.query.get(data_source.id))
 
 
+class TestUnsupportedDataSource(BaseTestCase):
+    def setUp(self):
+        super(TestUnsupportedDataSource, self).setUp()
+        self.admin = self.factory.create_admin()
+        self.data_source = self.factory.create_data_source(
+            type="removed_runner",
+            options=ConfigurationContainer({"password": "hunter2", "ssh_tunnel": {"ssh_host": "example.com"}}),
+            group=self.factory.org.default_group,
+        )
+        self.path = "/api/data_sources/{}".format(self.data_source.id)
+
+    def test_is_listed(self):
+        supported = self.factory.data_source
+        rv = self.make_request("get", "/api/data_sources", user=self.admin)
+
+        self.assertEqual(rv.status_code, 200)
+        self.assertEqual(
+            {ds["id"]: ds["unsupported"] for ds in rv.json}, {supported.id: False, self.data_source.id: True}
+        )
+
+    def test_get_returns_it_without_options(self):
+        rv = self.make_request("get", self.path, user=self.admin)
+
+        self.assertEqual(rv.status_code, 200)
+        self.assertEqual(rv.json["type"], "removed_runner")
+        self.assertTrue(rv.json["unsupported"])
+        self.assertEqual(rv.json["options"], {})
+        self.assertNotIn("hunter2", rv.get_data(as_text=True))
+
+    def test_get_does_not_change_the_stored_options(self):
+        self.make_request("get", self.path, user=self.admin)
+
+        self.assertEqual(DataSource.query.get(self.data_source.id).options["password"], "hunter2")
+
+    def test_can_be_paused_and_resumed(self):
+        rv = self.make_request("post", self.path + "/pause", user=self.admin)
+        self.assertEqual(rv.status_code, 200)
+        self.assertTrue(rv.json["paused"])
+
+        rv = self.make_request("delete", self.path + "/pause", user=self.admin)
+        self.assertEqual(rv.status_code, 200)
+        self.assertFalse(rv.json["paused"])
+
+    def test_cannot_be_edited(self):
+        rv = self.make_request(
+            "post", self.path, data={"name": "New Name", "type": "removed_runner", "options": {}}, user=self.admin
+        )
+
+        self.assertEqual(rv.status_code, 400)
+
+    def test_can_be_deleted(self):
+        rv = self.make_request("delete", self.path, user=self.admin)
+
+        self.assertEqual(rv.status_code, 204)
+        self.assertIsNone(DataSource.query.get(self.data_source.id))
+
+    def test_is_listed_in_its_group(self):
+        rv = self.make_request(
+            "get", "/api/groups/{}/data_sources".format(self.factory.org.default_group.id), user=self.admin
+        )
+
+        self.assertEqual(rv.status_code, 200)
+        self.assertIn(self.data_source.id, [ds["id"] for ds in rv.json])
+
+
 class TestDataSourceListResourcePost(BaseTestCase):
     def test_returns_400_when_missing_fields(self):
         admin = self.factory.create_admin()

@@ -2,6 +2,8 @@ import { get, find, toUpper } from "lodash";
 import React from "react";
 import PropTypes from "prop-types";
 
+import Alert from "antd/lib/alert";
+import Button from "antd/lib/button";
 import Modal from "antd/lib/modal";
 import routeWithUserSession from "@/components/ApplicationArea/routeWithUserSession";
 import navigateTo from "@/components/ApplicationArea/navigateTo";
@@ -11,11 +13,11 @@ import helper from "@/components/dynamic-form/dynamicFormHelper";
 import HelpTrigger, { TYPES as HELP_TRIGGER_TYPES } from "@/components/HelpTrigger";
 import wrapSettingsTab from "@/components/SettingsWrapper";
 
-import DataSource, { IMG_ROOT } from "@/services/data-source";
+import DataSource, { getDataSourceLogo, IMG_ROOT } from "@/services/data-source";
 import notification from "@/services/notification";
 import routes from "@/services/routes";
 
-class EditDataSource extends React.Component {
+export class EditDataSource extends React.Component {
   static propTypes = {
     dataSourceId: PropTypes.string.isRequired,
     onError: PropTypes.func,
@@ -136,8 +138,37 @@ class EditDataSource extends React.Component {
     );
   }
 
+  renderUnsupported() {
+    const { dataSource } = this.state;
+
+    return (
+      <div className="row" data-test="UnsupportedDataSource">
+        <div className="text-center m-b-10">
+          <img className="p-5" src={getDataSourceLogo(dataSource)} alt="" width="64" />
+          <h3 className="m-0">{dataSource.name}</h3>
+        </div>
+        <div className="col-md-4 col-md-offset-4 m-b-10">
+          <Alert
+            className="m-b-15"
+            type="warning"
+            message="This data source is not supported"
+            description={`The query runner for type "${dataSource.type}" is not available: it was removed, disabled, or its dependencies are not installed. Queries that use this data source can't run and its settings can't be edited.`}
+          />
+          <Button type="danger" className="w-100" onClick={() => this.deleteDataSource(() => {})}>
+            Delete
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   render() {
-    return this.state.loading ? <LoadingState className="" /> : this.renderForm();
+    const { dataSource, loading } = this.state;
+
+    if (loading) {
+      return <LoadingState className="" />;
+    }
+    return dataSource.unsupported ? this.renderUnsupported() : this.renderForm();
   }
 }
 
