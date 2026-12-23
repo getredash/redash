@@ -13,6 +13,7 @@ import helper from "@/components/dynamic-form/dynamicFormHelper";
 import HelpTrigger, { TYPES as HELP_TRIGGER_TYPES } from "@/components/HelpTrigger";
 import wrapSettingsTab from "@/components/SettingsWrapper";
 
+import { currentUser } from "@/services/auth";
 import DataSource, { getDataSourceLogo, IMG_ROOT } from "@/services/data-source";
 import notification from "@/services/notification";
 import routes from "@/services/routes";
@@ -38,6 +39,11 @@ export class EditDataSource extends React.Component {
     DataSource.get({ id: this.props.dataSourceId })
       .then((dataSource) => {
         const { type } = dataSource;
+        if (dataSource.unsupported) {
+          // Its type isn't in the list of types, and only admins can load that list.
+          this.setState({ dataSource, loading: false });
+          return;
+        }
         this.setState({ dataSource });
         DataSource.types().then((types) => this.setState({ type: find(types, { type }), loading: false }));
       })
@@ -160,9 +166,11 @@ export class EditDataSource extends React.Component {
             message="This data source is not supported"
             description={`The query runner for type "${dataSource.type}" is not available: it was removed, disabled, or its dependencies are not installed. Queries that use this data source can't run and its settings can't be edited.`}
           />
-          <Button type="danger" className="w-100" loading={deleting} onClick={this.deleteUnsupported}>
-            Delete
-          </Button>
+          {currentUser.isAdmin && (
+            <Button type="danger" className="w-100" loading={deleting} onClick={this.deleteUnsupported}>
+              Delete
+            </Button>
+          )}
         </div>
       </div>
     );
