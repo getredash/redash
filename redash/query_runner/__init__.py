@@ -494,8 +494,17 @@ def guess_type(value):
     return guess_type_from_string(value)
 
 
+def has_leading_zeros(value):
+    """Whether converting the value to a number would drop leading zeros, as in "0001" or "02134"."""
+    return isinstance(value, str) and re.match(r"\s*[+-]?0[0-9]+(\.[0-9]*)?([eE][+-]?[0-9]+)?\s*$", value) is not None
+
+
 def guess_type_from_string(string_value):
     if string_value == "" or string_value is None:
+        return TYPE_STRING
+
+    # Identifiers, ZIP codes and the like: as numbers they would lose their leading zeros.
+    if has_leading_zeros(string_value):
         return TYPE_STRING
 
     try:
