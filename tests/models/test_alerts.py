@@ -143,7 +143,7 @@ class TestAlertSelectedValue(BaseTestCase):
             ([10, 95, 40], "max", ">", "95", Alert.OK_STATE, "95 > 95"),
             ([95, 10], "min", "<", "10", Alert.OK_STATE, "10 < 10"),
             ([10, 95, 40], "first", ">", "80", Alert.OK_STATE, "10 > 80"),
-            # Numbers returned as text: compared as text, "9" would be the larger one.
+            # Numbers returned as text are compared as numbers, so "10" is larger than "9".
             (["9", "10"], "max", ">", "9.5", Alert.TRIGGERED_STATE, "10 > 9.5"),
             (["10", "9"], "min", "<", "9.5", Alert.TRIGGERED_STATE, "9 < 9.5"),
             ([-5, -2.5], "max", ">", "-3", Alert.TRIGGERED_STATE, "-2.5 > -3"),

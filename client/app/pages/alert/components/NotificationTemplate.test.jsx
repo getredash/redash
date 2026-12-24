@@ -25,6 +25,8 @@ describe("NotificationTemplate preview", () => {
     ["min", [95, 10], "10"],
     ["first", [10, 95, 40], "10"],
     ["max", ["9", "10"], "10"],
+    ["max", ["NaN", 7, 3], "7"],
+    ["max", ["NaN"], "UNKNOWN"],
     ["max", [], "UNKNOWN"],
     ["max", [-5, null], "UNKNOWN"],
     ["min", [10, "n/a"], "UNKNOWN"],

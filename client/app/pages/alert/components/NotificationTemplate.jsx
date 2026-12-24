@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import PropTypes from "prop-types";
-import { head, isEmpty, isNull, isObject, isUndefined, map, maxBy, minBy, some, trim } from "lodash";
+import { head, isEmpty, isNull, isObject, isUndefined, maxBy, minBy, some, trim } from "lodash";
 import Mustache from "mustache";
 
 import HelpTrigger from "@/components/HelpTrigger";
@@ -22,7 +22,8 @@ function getSelectedValue({ selector, column }, resultValues) {
     return !isEmpty(resultValues) ? head(resultValues)[column] : null;
   }
 
-  const values = map(resultValues, column);
+  // Like the server, skip the text "NaN": it is neither the largest nor the smallest value.
+  const values = resultValues.map((row) => row[column]).filter((value) => trim(value).toLowerCase() !== "nan");
   if (some(values, (value) => isNaN(toNumber(value)))) {
     return null;
   }
