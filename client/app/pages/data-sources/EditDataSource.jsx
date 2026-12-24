@@ -2,6 +2,8 @@ import { get, find, toUpper } from "lodash";
 import React from "react";
 import PropTypes from "prop-types";
 
+import Alert from "antd/lib/alert";
+import Button from "antd/lib/button";
 import Modal from "antd/lib/modal";
 import routeWithUserSession from "@/components/ApplicationArea/routeWithUserSession";
 import navigateTo from "@/components/ApplicationArea/navigateTo";
@@ -11,11 +13,12 @@ import helper from "@/components/dynamic-form/dynamicFormHelper";
 import HelpTrigger, { TYPES as HELP_TRIGGER_TYPES } from "@/components/HelpTrigger";
 import wrapSettingsTab from "@/components/SettingsWrapper";
 
-import DataSource, { IMG_ROOT } from "@/services/data-source";
+import { currentUser } from "@/services/auth";
+import DataSource, { getDataSourceLogo, IMG_ROOT } from "@/services/data-source";
 import notification from "@/services/notification";
 import routes from "@/services/routes";
 
-class EditDataSource extends React.Component {
+export class EditDataSource extends React.Component {
   static propTypes = {
     dataSourceId: PropTypes.string.isRequired,
     onError: PropTypes.func,
@@ -29,12 +32,18 @@ class EditDataSource extends React.Component {
     dataSource: null,
     type: null,
     loading: true,
+    deleting: false,
   };
 
   componentDidMount() {
     DataSource.get({ id: this.props.dataSourceId })
       .then((dataSource) => {
         const { type } = dataSource;
+        if (dataSource.unsupported) {
+          // Its type isn't in the list of types, and only admins can load that list.
+          this.setState({ dataSource, loading: false });
+          return;
+        }
         this.setState({ dataSource });
         DataSource.types().then((types) => this.setState({ type: find(types, { type }), loading: false }));
       })
@@ -136,8 +145,44 @@ class EditDataSource extends React.Component {
     );
   }
 
+  deleteUnsupported = () => {
+    this.setState({ deleting: true });
+    this.deleteDataSource(() => this.setState({ deleting: false }));
+  };
+
+  renderUnsupported() {
+    const { dataSource, deleting } = this.state;
+
+    return (
+      <div className="row" data-test="UnsupportedDataSource">
+        <div className="text-center m-b-10">
+          <img className="p-5" src={getDataSourceLogo(dataSource)} alt="" width="64" />
+          <h3 className="m-0">{dataSource.name}</h3>
+        </div>
+        <div className="col-md-4 col-md-offset-4 m-b-10">
+          <Alert
+            className="m-b-15"
+            type="warning"
+            message="This data source is not supported"
+            description={`The query runner for type "${dataSource.type}" is not available: it was removed, disabled, or its dependencies are not installed. Queries that use this data source can't run and its settings can't be edited.`}
+          />
+          {currentUser.isAdmin && (
+            <Button type="danger" className="w-100" loading={deleting} onClick={this.deleteUnsupported}>
+              Delete
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   render() {
-    return this.state.loading ? <LoadingState className="" /> : this.renderForm();
+    const { dataSource, loading } = this.state;
+
+    if (loading) {
+      return <LoadingState className="" />;
+    }
+    return dataSource.unsupported ? this.renderUnsupported() : this.renderForm();
   }
 }
 
