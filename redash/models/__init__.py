@@ -1,6 +1,7 @@
 import calendar
 import datetime
 import logging
+import math
 import numbers
 import re
 import time
@@ -1012,6 +1013,20 @@ class Alert(TimestampMixin, BelongsToOrgMixin, db.Model):
     def get_by_id_and_org(cls, object_id, org):
         return super(Alert, cls).get_by_id_and_org(object_id, org, Query)
 
+    def _selected_value(self, rows):
+        """Return the value the alert's selector picks, unchanged from the query result.
+
+        Raises TypeError or ValueError if min or max can't compare the column as numbers.
+        """
+        values = [row.get(self.options["column"]) for row in rows]
+        selector = self.options.get("selector", "first")
+        if selector not in ("max", "min"):
+            return values[0]
+
+        # NaN has no order, so it can't be the largest or the smallest value.
+        values = [value for value in values if not math.isnan(float(value))]
+        return max(values, key=float) if selector == "max" else min(values, key=float)
+
     def evaluate(self):
         data = self.query_rel.latest_query_data.data if self.query_rel.latest_query_data else None
         new_state = self.UNKNOWN_STATE
@@ -1025,18 +1040,9 @@ class Alert(TimestampMixin, BelongsToOrgMixin, db.Model):
                 selector = self.options["selector"]
 
             try:
-                if selector == "max":
-                    max_val = float("-inf")
-                    for i in range(len(data["rows"])):
-                        max_val = max(max_val, float(data["rows"][i][self.options["column"]]))
-                    value = max_val
-                elif selector == "min":
-                    min_val = float("inf")
-                    for i in range(len(data["rows"])):
-                        min_val = min(min_val, float(data["rows"][i][self.options["column"]]))
-                    value = min_val
-                else:
-                    value = data["rows"][0][self.options["column"]]
+                value = self._selected_value(data["rows"])
+                if selector in ("max", "min"):
+                    value = float(value)
 
             except ValueError:
                 return self.UNKNOWN_STATE
@@ -1059,10 +1065,12 @@ class Alert(TimestampMixin, BelongsToOrgMixin, db.Model):
         host = base_url(self.query_rel.org)
 
         col_name = self.options["column"]
+        result_value = None
         if data["rows"] and col_name in data["rows"][0]:
-            result_value = data["rows"][0][col_name]
-        else:
-            result_value = None
+            try:
+                result_value = self._selected_value(data["rows"])
+            except (TypeError, ValueError):
+                pass  # evaluate() can't pick a value either
 
         result_table = []  # A two-dimensional array which can rendered as a table in Mustache
         for row in data["rows"]:

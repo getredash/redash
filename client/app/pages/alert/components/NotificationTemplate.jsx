@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import PropTypes from "prop-types";
-import { head, isEmpty, isNull, isUndefined } from "lodash";
+import { head, isEmpty, isNull, isObject, isUndefined, map, maxBy, minBy, some, trim } from "lodash";
 import Mustache from "mustache";
 
 import HelpTrigger from "@/components/HelpTrigger";
@@ -13,8 +13,24 @@ import Switch from "antd/lib/switch";
 
 import "./NotificationTemplate.less";
 
+// Text, nulls and dates (moment objects) can't be compared as numbers.
+const toNumber = (value) => (isObject(value) || trim(value) === "" ? NaN : Number(value));
+
+// The value the alert compares with the threshold, as Alert._selected_value picks it on the server.
+function getSelectedValue({ selector, column }, resultValues) {
+  if (selector !== "max" && selector !== "min") {
+    return !isEmpty(resultValues) ? head(resultValues)[column] : null;
+  }
+
+  const values = map(resultValues, column);
+  if (some(values, (value) => isNaN(toNumber(value)))) {
+    return null;
+  }
+  return selector === "max" ? maxBy(values, toNumber) : minBy(values, toNumber);
+}
+
 function normalizeCustomTemplateData(alert, query, columnNames, resultValues) {
-  const topValue = !isEmpty(resultValues) ? head(resultValues)[alert.options.column] : null;
+  const selectedValue = getSelectedValue(alert.options, resultValues);
 
   return {
     ALERT_STATUS: "TRIGGERED",
@@ -24,7 +40,7 @@ function normalizeCustomTemplateData(alert, query, columnNames, resultValues) {
     ALERT_URL: `${window.location.origin}/alerts/${alert.id}`,
     QUERY_NAME: query.name,
     QUERY_URL: `${window.location.origin}/queries/${query.id}`,
-    QUERY_RESULT_VALUE: isNull(topValue) || isUndefined(topValue) ? "UNKNOWN" : topValue,
+    QUERY_RESULT_VALUE: isNull(selectedValue) || isUndefined(selectedValue) ? "UNKNOWN" : selectedValue,
     QUERY_RESULT_ROWS: resultValues,
     QUERY_RESULT_COLS: columnNames,
   };

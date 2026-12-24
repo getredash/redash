@@ -124,6 +124,48 @@ class TestAlertEvaluate(BaseTestCase):
         self.assertEqual(alert.evaluate(), Alert.UNKNOWN_STATE)
 
 
+class TestAlertSelectedValue(BaseTestCase):
+    # The condition line of the default email template.
+    TEMPLATE = "{{QUERY_RESULT_VALUE}} {{{ALERT_CONDITION}}} {{ALERT_THRESHOLD}}"
+
+    def create_alert(self, values, selector, op, threshold, column="foo"):
+        data = {"rows": [{"foo": value} for value in values], "columns": [{"name": "foo", "type": "INTEGER"}]}
+        result = self.factory.create_query_result(data=data)
+        query = self.factory.create_query(latest_query_data_id=result.id)
+        return self.factory.create_alert(
+            query_rel=query, options={"selector": selector, "op": op, "column": column, "value": threshold}
+        )
+
+    def test_message_shows_the_value_that_was_compared(self):
+        cases = [
+            ([10, 95, 40], "max", ">", "80", Alert.TRIGGERED_STATE, "95 > 80"),
+            ([95, 10], "min", "<", "20", Alert.TRIGGERED_STATE, "10 < 20"),
+            ([10, 95, 40], "max", ">", "95", Alert.OK_STATE, "95 > 95"),
+            ([95, 10], "min", "<", "10", Alert.OK_STATE, "10 < 10"),
+            ([10, 95, 40], "first", ">", "80", Alert.OK_STATE, "10 > 80"),
+            # Numbers returned as text: compared as text, "9" would be the larger one.
+            (["9", "10"], "max", ">", "9.5", Alert.TRIGGERED_STATE, "10 > 9.5"),
+            (["10", "9"], "min", "<", "9.5", Alert.TRIGGERED_STATE, "9 < 9.5"),
+            ([-5, -2.5], "max", ">", "-3", Alert.TRIGGERED_STATE, "-2.5 > -3"),
+            (["NaN", 7, 3], "max", "==", "7", Alert.TRIGGERED_STATE, "7 == 7"),
+        ]
+        for values, selector, op, threshold, state, message in cases:
+            with self.subTest(values=values, selector=selector, op=op, threshold=threshold):
+                alert = self.create_alert(values, selector, op, threshold)
+                self.assertEqual(alert.evaluate(), state)
+                self.assertEqual(alert.render_template(self.TEMPLATE), message)
+
+    def test_max_of_booleans_is_compared_as_a_number(self):
+        self.assertEqual(self.create_alert([False, True], "max", "==", "1").evaluate(), Alert.TRIGGERED_STATE)
+
+    def test_message_has_no_value_when_there_is_none_to_compare(self):
+        for selector in ["max", "min"]:
+            for values, column in [([], "foo"), ([10, 95], "bar"), ([10, None], "foo"), ([10, "n/a"], "foo")]:
+                with self.subTest(selector=selector, values=values, column=column):
+                    alert = self.create_alert(values, selector, ">", "80", column=column)
+                    self.assertEqual(alert.render_template(self.TEMPLATE), "None > 80")
+
+
 class TestNextState(TestCase):
     def test_numeric_value(self):
         self.assertEqual(Alert.TRIGGERED_STATE, next_state(OPERATORS.get("=="), 1, "1"))
