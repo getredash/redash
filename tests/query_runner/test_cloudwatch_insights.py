@@ -114,7 +114,8 @@ class TestCloudWatchInsightsRunQuery(TestCase):
 
     def test_failure_to_stop_is_logged_and_keeps_the_first_error(self):
         denied = client_error("AccessDeniedException", "StopQuery")
-        for stop_error in (denied, InterruptException(), JobTimeoutException()):
+        shutdown = ShutDownImminentException("shutdown", {})
+        for stop_error in (denied, InterruptException(), JobTimeoutException(), shutdown):
             with self.subTest(stop_error=stop_error):
                 self.client.stop_query.reset_mock()
                 self.client.stop_query.side_effect = stop_error

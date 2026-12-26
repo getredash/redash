@@ -79,7 +79,7 @@ queryString:
   | sort @timestamp desc
 ```
 
-Redash waits about three minutes for a query to finish. If it gives up, or if you cancel the query, it asks AWS to stop the query so that it does not keep scanning logs. This needs the `logs:StopQuery` permission. Without it, the query keeps running in AWS.
+Redash waits about three minutes for a query to finish. If it gives up, or if you cancel the query, it tries to stop the query in AWS so that it does not keep scanning logs. This needs the `logs:StopQuery` permission. If the query cannot be stopped, it keeps running in AWS.
 
 ### Helpful Links
 

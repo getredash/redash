@@ -166,7 +166,7 @@ class CloudWatchInsights(BaseQueryRunner):
             # The worker kills a job 15 seconds after its time limit, so don't wait or retry for long.
             config = Config(connect_timeout=5, read_timeout=5, retries={"total_max_attempts": 1})
             self._get_client(config).stop_query(queryId=query_id)
-        except Exception:
+        except BaseException:  # a worker shutdown here must not replace the error that ended the query
             logger.warning("Failed to stop CloudWatch Logs Insights query %s", query_id, exc_info=True)
 
 
