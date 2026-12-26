@@ -1,4 +1,5 @@
 import datetime
+import logging
 import time
 
 import yaml
@@ -8,14 +9,18 @@ from redash.utils import parse_human_time
 
 try:
     import boto3
+    from botocore.config import Config
     from botocore.exceptions import ParamValidationError  # noqa: F401
 
     enabled = True
 except ImportError:
     enabled = False
 
+logger = logging.getLogger(__name__)
+
 POLL_INTERVAL = 3
 TIMEOUT = 180
+ENDED_STATUSES = ("Complete", "Failed", "Timeout", "Cancelled")
 
 
 def parse_response(response):
@@ -98,12 +103,13 @@ class CloudWatchInsights(BaseQueryRunner):
     def test_connection(self):
         self.get_schema()
 
-    def _get_client(self):
+    def _get_client(self, config=None):
         cloudwatch = boto3.client(
             "logs",
             region_name=self.configuration.get("region"),
             aws_access_key_id=self.configuration.get("aws_access_key"),
             aws_secret_access_key=self.configuration.get("aws_secret_key"),
+            config=config,
         )
         return cloudwatch
 
@@ -133,20 +139,35 @@ class CloudWatchInsights(BaseQueryRunner):
         query_id = logs.start_query(**query)["queryId"]
 
         elapsed = 0
-        while True:
-            result = logs.get_query_results(queryId=query_id)
-            if result["status"] == "Complete":
-                data = parse_response(result)
-                break
-            if result["status"] in ("Failed", "Timeout", "Unknown", "Cancelled"):
-                raise Exception("CloudWatch Insights Query Execution Status: {}".format(result["status"]))
-            elif elapsed > TIMEOUT:
-                raise Exception("Request exceeded timeout.")
-            else:
-                time.sleep(POLL_INTERVAL)
-                elapsed += POLL_INTERVAL
+        status = None
+        try:
+            while True:
+                result = logs.get_query_results(queryId=query_id)
+                status = result["status"]
+                if status == "Complete":
+                    data = parse_response(result)
+                    break
+                if status in ("Failed", "Timeout", "Unknown", "Cancelled"):
+                    raise Exception("CloudWatch Insights Query Execution Status: {}".format(status))
+                elif elapsed > TIMEOUT:
+                    raise Exception("Request exceeded timeout.")
+                else:
+                    time.sleep(POLL_INTERVAL)
+                    elapsed += POLL_INTERVAL
+        except BaseException:  # RQ's ShutDownImminentException is not an Exception
+            if status not in ENDED_STATUSES:
+                self._stop_query(query_id)
+            raise
 
         return data, None
+
+    def _stop_query(self, query_id):
+        try:
+            # The worker kills a job 15 seconds after its time limit, so don't wait or retry for long.
+            config = Config(connect_timeout=5, read_timeout=5, retries={"total_max_attempts": 1})
+            self._get_client(config).stop_query(queryId=query_id)
+        except Exception:
+            logger.warning("Failed to stop CloudWatch Logs Insights query %s", query_id, exc_info=True)
 
 
 register(CloudWatchInsights)
