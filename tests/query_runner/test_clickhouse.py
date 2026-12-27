@@ -2,8 +2,12 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from redash.query_runner import TYPE_INTEGER
-from redash.query_runner.clickhouse import ClickHouse, split_multi_query
+from redash.query_runner import TYPE_INTEGER, TYPE_STRING
+from redash.query_runner.clickhouse import (
+    AGGREGATE_STATE_PLACEHOLDER,
+    ClickHouse,
+    split_multi_query,
+)
 
 split_multi_query_samples = [
     # Regular query
@@ -69,6 +73,35 @@ simple_query_response = {
     ],
     "rows": 1,
     "statistics": {"elapsed": 0.0001278, "rows_read": 1, "bytes_read": 1},
+}
+
+
+aggregate_state_response = {
+    "meta": [
+        {"name": "bucket", "type": "String"},
+        {"name": "total_state", "type": "AggregateFunction(sum, UInt64)"},
+        {"name": "users_state", "type": "AggregateFunction(uniq, String)"},
+        {"name": "states", "type": "Array(AggregateFunction(sum, UInt64))"},
+        {"name": "simple", "type": "SimpleAggregateFunction(max, String)"},
+    ],
+    "data": [
+        {
+            "bucket": "alpha",
+            "total_state": "<\u0000\u0000",
+            "users_state": "\u0002\ufffd\u04db",
+            "states": ["<\u0000"],
+            "simple": "x",
+        },
+        {
+            "bucket": "beta",
+            "total_state": "\u000f\u0000",
+            "users_state": "\u0002\ufffd\u000b",
+            "states": ["\u000f\u0000"],
+            "simple": "y",
+        },
+    ],
+    "totals": {"bucket": "", "total_state": "K\u0000", "users_state": "\u0004\ufffd", "states": [], "simple": "y"},
+    "rows": 2,
 }
 
 
@@ -172,6 +205,56 @@ FORMAT JSON""",
         )
 
         self.assert_session_params(kwargs, expected_check="1", expected_timeout=60, expected_id=session_id)
+
+    @patch("requests.post")
+    def test_aggregate_function_state_is_replaced(self, post_request):
+        query_runner = ClickHouse({"url": "http://clickhouse:8123", "dbname": "system", "timeout": 60})
+
+        response = Mock()
+        response.status_code = 200
+        response.text = json.dumps(aggregate_state_response)
+        response.json.return_value = json.loads(json.dumps(aggregate_state_response))
+        post_request.return_value = response
+
+        data, error = query_runner.run_query("SELECT * FROM aggregate_states WITH TOTALS", None)
+
+        self.assertIsNone(error)
+        self.assertEqual(
+            data["columns"],
+            [
+                {"name": "bucket", "friendly_name": "bucket", "type": TYPE_STRING},
+                {"name": "total_state", "friendly_name": "total_state", "type": TYPE_STRING},
+                {"name": "users_state", "friendly_name": "users_state", "type": TYPE_STRING},
+                {"name": "states", "friendly_name": "states", "type": TYPE_STRING},
+                {"name": "simple", "friendly_name": "simple", "type": TYPE_STRING},
+            ],
+        )
+        self.assertEqual(
+            data["rows"],
+            [
+                {
+                    "bucket": "alpha",
+                    "total_state": AGGREGATE_STATE_PLACEHOLDER,
+                    "users_state": AGGREGATE_STATE_PLACEHOLDER,
+                    "states": AGGREGATE_STATE_PLACEHOLDER,
+                    "simple": "x",
+                },
+                {
+                    "bucket": "beta",
+                    "total_state": AGGREGATE_STATE_PLACEHOLDER,
+                    "users_state": AGGREGATE_STATE_PLACEHOLDER,
+                    "states": AGGREGATE_STATE_PLACEHOLDER,
+                    "simple": "y",
+                },
+                {
+                    "bucket": "Total",
+                    "total_state": AGGREGATE_STATE_PLACEHOLDER,
+                    "users_state": AGGREGATE_STATE_PLACEHOLDER,
+                    "states": AGGREGATE_STATE_PLACEHOLDER,
+                    "simple": "Total",
+                },
+            ],
+        )
 
     def assert_session_params(self, kwargs, expected_check, expected_timeout, expected_id=None):
         self.assertEqual(kwargs["params"]["session_check"], expected_check)
