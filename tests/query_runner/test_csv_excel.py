@@ -24,8 +24,11 @@ EXPECTED_ROWS = [
 ]
 
 
-def xlsx_content():
-    df = pd.read_csv(io.BytesIO(CSV_CONTENT), parse_dates=["created_at"])
+BLANK_DATE_CONTENT = b"name,created_at\nalice,2020-01-01 10:00:00\nbob,\n"
+
+
+def xlsx_content(content=CSV_CONTENT):
+    df = pd.read_csv(io.BytesIO(content), parse_dates=["created_at"])
     buffer = io.BytesIO()
     df.to_excel(buffer, index=False)
     return buffer.getvalue()
@@ -46,6 +49,11 @@ class RunnerTestMixin:
         self.assertEqual(EXPECTED_COLUMNS, [(c["name"], c["type"]) for c in data["columns"]])
         self.assertEqual(EXPECTED_ROWS, data["rows"])
 
+    def assert_blank_date_is_null(self, data, error):
+        self.assertIsNone(error)
+        self.assertEqual(["string", "datetime"], [c["type"] for c in data["columns"]])
+        self.assertEqual(["2020-01-01 10:00:00", None], [row["created_at"] for row in data["rows"]])
+
 
 class TestCSV(RunnerTestMixin, TestCase):
     runner_class = CSV
@@ -55,6 +63,9 @@ class TestCSV(RunnerTestMixin, TestCase):
     def test_run_query(self):
         self.assert_result(*self.run_with_content(CSV_CONTENT))
 
+    def test_blank_date(self):
+        self.assert_blank_date_is_null(*self.run_with_content(BLANK_DATE_CONTENT))
+
 
 class TestExcel(RunnerTestMixin, TestCase):
     runner_class = Excel
@@ -63,3 +74,6 @@ class TestExcel(RunnerTestMixin, TestCase):
 
     def test_run_query(self):
         self.assert_result(*self.run_with_content(xlsx_content()))
+
+    def test_blank_date(self):
+        self.assert_blank_date_is_null(*self.run_with_content(xlsx_content(BLANK_DATE_CONTENT)))
