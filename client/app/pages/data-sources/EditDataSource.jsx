@@ -10,6 +10,7 @@ import DynamicForm from "@/components/dynamic-form/DynamicForm";
 import helper from "@/components/dynamic-form/dynamicFormHelper";
 import HelpTrigger, { TYPES as HELP_TRIGGER_TYPES } from "@/components/HelpTrigger";
 import wrapSettingsTab from "@/components/SettingsWrapper";
+import { showDefaultLogo } from "@/lib/logoFallback";
 
 import DataSource, { IMG_ROOT } from "@/services/data-source";
 import notification from "@/services/notification";
@@ -126,7 +127,13 @@ class EditDataSource extends React.Component {
           )}
         </div>
         <div className="text-center m-b-10">
-          <img className="p-5" src={`${IMG_ROOT}/${type.type}.png`} alt={type.name} width="64" />
+          <img
+            className="p-5"
+            src={`${IMG_ROOT}/${type.type}.png`}
+            alt={type.name}
+            width="64"
+            onError={showDefaultLogo}
+          />
           <h3 className="m-0">{type.name}</h3>
         </div>
         <div className="col-md-4 col-md-offset-4 m-b-10">

@@ -2,10 +2,11 @@ import React from "react";
 import PropTypes from "prop-types";
 import classNames from "classnames";
 import Link from "@/components/Link";
+import { showDefaultLogo } from "@/lib/logoFallback";
 
 // PreviewCard
 
-export function PreviewCard({ imageUrl, roundedImage, title, body, children, className, ...props }) {
+export function PreviewCard({ imageUrl, roundedImage, onImageError, title, body, children, className, ...props }) {
   return (
     <div {...props} className={className + " w-100 d-flex align-items-center"}>
       <img
@@ -14,6 +15,7 @@ export function PreviewCard({ imageUrl, roundedImage, title, body, children, cla
         height="32"
         className={classNames({ "profile__image--settings": roundedImage }, "m-r-5")}
         alt="Logo/Avatar"
+        onError={onImageError}
       />
       <div className="flex-fill">
         <div>{title}</div>
@@ -29,6 +31,7 @@ PreviewCard.propTypes = {
   title: PropTypes.node.isRequired,
   body: PropTypes.node,
   roundedImage: PropTypes.bool,
+  onImageError: PropTypes.func,
   className: PropTypes.string,
   children: PropTypes.node,
 };
@@ -36,6 +39,7 @@ PreviewCard.propTypes = {
 PreviewCard.defaultProps = {
   body: null,
   roundedImage: true,
+  onImageError: null,
   className: "",
   children: null,
 };
@@ -72,7 +76,7 @@ export function DataSourcePreviewCard({ dataSource, withLink, children, ...props
   const imageUrl = `/static/images/db-logos/${dataSource.type}.png`;
   const title = withLink ? <Link href={"data_sources/" + dataSource.id}>{dataSource.name}</Link> : dataSource.name;
   return (
-    <PreviewCard {...props} imageUrl={imageUrl} title={title}>
+    <PreviewCard {...props} imageUrl={imageUrl} onImageError={showDefaultLogo} title={title}>
       {children}
     </PreviewCard>
   );

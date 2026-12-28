@@ -12,6 +12,7 @@ import EmptyState from "@/components/items-list/components/EmptyState";
 import DynamicForm from "@/components/dynamic-form/DynamicForm";
 import helper from "@/components/dynamic-form/dynamicFormHelper";
 import HelpTrigger, { TYPES as HELP_TRIGGER_TYPES } from "@/components/HelpTrigger";
+import { showDefaultLogo } from "@/lib/logoFallback";
 
 const { Step } = Steps;
 const { Search } = Input;
@@ -107,7 +108,13 @@ class CreateSourceDialog extends React.Component {
     return (
       <div>
         <div className="d-flex justify-content-center align-items-center">
-          <img className="p-5" src={`${imageFolder}/${selectedType.type}.png`} alt={selectedType.name} width="48" />
+          <img
+            className="p-5"
+            src={`${imageFolder}/${selectedType.type}.png`}
+            alt={selectedType.name}
+            width="48"
+            onError={showDefaultLogo}
+          />
           <h4 className="m-0">{selectedType.name}</h4>
         </div>
         <div className="text-right">
@@ -131,6 +138,7 @@ class CreateSourceDialog extends React.Component {
           title={item.name}
           imageUrl={`${imageFolder}/${item.type}.png`}
           roundedImage={false}
+          onImageError={showDefaultLogo}
           data-test="PreviewItem"
           data-test-type={item.type}
         >
