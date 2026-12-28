@@ -249,7 +249,7 @@ class TestInfluxDBv2:
         assert influx_db_v2._get_type("datetime:RFC3339") == "datetime"
 
     def test_get_data_from_tables(self, influx_table_list: TableList):
-        # 1. case: get object with coulmns and rows
+        # 1. case: get object with columns and rows
         influx_db_v2 = InfluxDBv2(
             {
                 "url": "url",
@@ -268,7 +268,7 @@ class TestInfluxDBv2:
             "rows": [{"col_1": "col_value_1", "col_2": 1}, {"col_1": "col_value_2", "col_2": 2}, {"col_3": 3.0}],
         }
 
-        # 2. case: get empty object without coulmns and rows
+        # 2. case: get empty object without columns and rows
         data = influx_db_v2._get_data_from_tables(TableList())
         assert data == {"columns": [], "rows": []}
 

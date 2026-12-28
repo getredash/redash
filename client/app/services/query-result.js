@@ -145,7 +145,7 @@ class QueryResult {
 
       // TODO: we should stop manipulating incoming data, and switch to relaying
       // on the column type set by the backend. This logic is prone to errors,
-      // and better be removed. Kept for now, for backward compatability.
+      // and better be removed. Kept for now, for backward compatibility.
       each(this.query_result.data.rows, (row) => {
         forOwn(row, (v, k) => {
           let newType = null;

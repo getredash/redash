@@ -98,7 +98,7 @@ def run_query(self, query, user):
 
 This is the minimum required code. Here's what it does:
 
-1. Connect to the the configured Firebolt endpoint or use the `DEFAULT_API_URL` which is imported from the official Firebolt Python API client.
+1. Connect to the configured Firebolt endpoint or use the `DEFAULT_API_URL` which is imported from the official Firebolt Python API client.
 2. Run the query.
 3. Transform the results into the format Redash [expects](/help/data-sources/querying/json-api/#Required-Data-Structure).
 
