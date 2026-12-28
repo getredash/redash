@@ -1,4 +1,8 @@
-from redash.models import AccessPermission, ApiKey, Dashboard, db
+import re
+
+from sqlalchemy import event
+
+from redash.models import AccessPermission, ApiKey, Dashboard, User, db
 from redash.permissions import ACCESS_TYPE_MODIFY
 from redash.serializers import serialize_dashboard
 from redash.utils import json_loads
@@ -100,6 +104,45 @@ class TestDashboardResourceGet(BaseTestCase):
     def test_get_non_existing_dashboard(self):
         rv = self.make_request("get", "/api/dashboards/-1")
         self.assertEqual(rv.status_code, 404)
+
+
+class TestSerializeDashboardWidgets(BaseTestCase):
+    def _create_dashboard(self, widget_count):
+        dashboard = self.factory.create_dashboard()
+        for _ in range(widget_count):
+            query = self.factory.create_query(user=self.factory.create_user())
+            visualization = self.factory.create_visualization(query_rel=query)
+            self.factory.create_widget(dashboard=dashboard, visualization=visualization)
+        return dashboard.id
+
+    def _widget_relationship_reads(self, dashboard_id, user_id):
+        # Start from an empty session so nothing is already loaded, then count the reads of the widgets'
+        # visualizations, queries and query users. Permission reads (data source groups) are not counted.
+        db.session.expunge_all()
+        dashboard = db.session.get(Dashboard, dashboard_id)
+        user = db.session.get(User, user_id)
+        statements = []
+
+        def record(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        event.listen(db.engine, "before_cursor_execute", record)
+        try:
+            serialize_dashboard(dashboard, with_widgets=True, user=user)
+        finally:
+            event.remove(db.engine, "before_cursor_execute", record)
+        return [s for s in statements if re.search(r"\bFROM (visualizations|queries|users)\b", s)]
+
+    def test_widget_relationships_are_loaded_in_batches(self):
+        one_widget = self._create_dashboard(1)
+        four_widgets = self._create_dashboard(4)
+        user_id = self.factory.user.id
+        db.session.commit()
+
+        self.assertEqual(
+            len(self._widget_relationship_reads(one_widget, user_id)),
+            len(self._widget_relationship_reads(four_widgets, user_id)),
+        )
 
 
 class TestDashboardResourcePost(BaseTestCase):

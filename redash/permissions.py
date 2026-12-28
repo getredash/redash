@@ -32,7 +32,7 @@ def has_access_to_object(obj, api_key, need_view_only):
 
 
 def has_access_to_groups(obj, user, need_view_only):
-    groups = obj.groups if hasattr(obj, "groups") else obj
+    groups = getattr(obj, "groups", obj)
 
     if "admin" in user.permissions:
         return True
