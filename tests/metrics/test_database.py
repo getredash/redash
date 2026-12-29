@@ -21,6 +21,19 @@ class TestDatabaseMetrics(BaseTestCase):
         timing.assert_any_call("db.queries.select", ANY)
         self.assertNotIn(call("db.unknown.select", ANY), timing.call_args_list)
 
+    def test_select_table_name_is_found_once_per_statement_shape(self, timing):
+        query = self.factory.create_query()
+        # A fresh compiled cache, so earlier tests that ran the same statement shape don't hide the lookup.
+        compiled_cache = {}
+        with patch(
+            "redash.metrics.database._table_name_from_select_element",
+            wraps=_table_name_from_select_element,
+        ) as find_name:
+            for _ in range(3):
+                Query.query.execution_options(compiled_cache=compiled_cache).filter(Query.id == query.id).all()
+        self.assertEqual(find_name.call_count, 1)
+        timing.assert_any_call("db.queries.select", ANY)
+
 
 class TestTableNameFromSelect(TestCase):
     def test_table(self):
