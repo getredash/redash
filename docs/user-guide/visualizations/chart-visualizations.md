@@ -46,7 +46,7 @@ Use the **Group By** column for melted data sets. Use multiple Y-columns for piv
 
 ## Stacking
 
-Redash can "stack" your Y axis values on top of one another. The name name is borrowed from [Stacked Bar Charts], but it can be useful with area charts as well. The below image shows the same data, unstacked on the left and stacked on the right.
+Redash can "stack" your Y axis values on top of one another. The name is borrowed from [Stacked Bar Charts], but it can be useful with area charts as well. The below image shows the same data, unstacked on the left and stacked on the right.
 
 ![](/assets/images/docs/gitbook/stacked_vs_not_stacked.png)
 
@@ -119,8 +119,8 @@ These two charts come from the same base data. The only difference is whether or
 
 [group by]: #Grouping
 [grouping]: #Grouping
-[errors]: #error
-[error bars]: #error
+[errors]: #error-bars
+[error bars]: #error-bars
 [stacking]: #Stacking
 [line]: #line
 [bar]: #bar
