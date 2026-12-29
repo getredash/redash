@@ -1,4 +1,3 @@
-import re
 from collections import OrderedDict
 
 from redash.query_runner import TYPE_STRING, BaseHTTPQueryRunner, register
@@ -28,8 +27,21 @@ class ResultSet:
     def to_json(self):
         return {"rows": self.rows, "columns": list(self.columns.values())}
 
-    def merge(self, set):
-        self.rows = self.rows + set.rows
+    def merge(self, other):
+        for name, column in other.columns.items():
+            self.columns.setdefault(name, column)
+        self.rows.extend(other.rows)
+
+
+_MISSING = object()
+
+
+def _get_member(value, path):
+    for key in path.split("."):
+        if not isinstance(value, dict) or key not in value:
+            return _MISSING
+        value = value[key]
+    return value
 
 
 def parse_issue(issue, field_mapping):  # noqa: C901
@@ -48,8 +60,9 @@ def parse_issue(issue, field_mapping):  # noqa: C901
             if len(member_names) > 0:
                 # if field mapping with dict member mappings defined get value of each member
                 for member_name in member_names:
-                    if member_name in v:
-                        result[field_mapping.get_dict_output_field_name(k, member_name)] = v[member_name]
+                    value = _get_member(v, member_name)
+                    if value is not _MISSING:
+                        result[field_mapping.get_dict_output_field_name(k, member_name)] = value
 
             else:
                 # these special mapping rules are kept for backwards compatibility
@@ -68,13 +81,10 @@ def parse_issue(issue, field_mapping):  # noqa: C901
             if len(member_names) > 0:
                 # if field mapping with dict member mappings defined get value of each member
                 for member_name in member_names:
-                    listValues = []
-                    for listItem in v:
-                        if isinstance(listItem, dict):
-                            if member_name in listItem:
-                                listValues.append(listItem[member_name])
-                    if len(listValues) > 0:
-                        result[field_mapping.get_dict_output_field_name(k, member_name)] = ",".join(listValues)
+                    members = (_get_member(item, member_name) for item in v)
+                    values = [str(value) for value in members if value is not _MISSING and value is not None]
+                    if values:
+                        result[field_mapping.get_dict_output_field_name(k, member_name)] = ",".join(values)
 
             else:
                 # otherwise support list values only for non-dict items
@@ -112,19 +122,11 @@ class FieldMapping:
     def __init__(cls, query_field_mapping):
         cls.mapping = []
         for k, v in query_field_mapping.items():
-            field_name = k
-            member_name = None
-
-            # check for member name contained in field name
-            member_parser = re.search(r"(\w+)\.(\w+)", k)
-            if member_parser:
-                field_name = member_parser.group(1)
-                member_name = member_parser.group(2)
-
+            field_name, _, member_name = k.partition(".")
             cls.mapping.append(
                 {
                     "field_name": field_name,
-                    "member_name": member_name,
+                    "member_name": member_name or None,
                     "output_field_name": v,
                 }
             )

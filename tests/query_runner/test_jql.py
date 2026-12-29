@@ -1,6 +1,8 @@
+import json
 from unittest import TestCase
+from unittest.mock import Mock
 
-from redash.query_runner.jql import FieldMapping, parse_issue
+from redash.query_runner.jql import FieldMapping, JiraJQL, parse_issue
 
 
 class TestFieldMapping(TestCase):
@@ -101,6 +103,35 @@ class TestParseIssue(TestCase):
         self.assertEqual("watchers" in result, False)
         self.assertEqual(result["watchCount"], 10)
 
+    def test_cascading_field(self):
+        field = {"value": "Software", "child": {"value": "Editor", "id": "14372"}}
+        mapping = FieldMapping(
+            {
+                "customfield_13592.value": "parent",
+                "customfield_13592.child.value": "child",
+                "customfield_13592.child.id": "child_id",
+            }
+        )
+
+        result = parse_issue({"key": "KEY-1", "fields": {"customfield_13592": field}}, mapping)
+
+        self.assertEqual(result, {"key": "KEY-1", "parent": "Software", "child": "Editor", "child_id": "14372"})
+
+    def test_missing_nested_member(self):
+        mapping = FieldMapping({"option.child.value": "selection"})
+        for child in (None, {}, "unexpected"):
+            with self.subTest(child=child):
+                result = parse_issue({"fields": {"option": {"child": child}}}, mapping)
+                self.assertNotIn("selection", result)
+
+    def test_nested_members_in_list(self):
+        options = [{"child": {"value": "First"}}, {}, {"child": None}, {"child": {"value": "Last"}}]
+        mapping = FieldMapping({"options.child.value": "selections"})
+
+        result = parse_issue({"fields": {"options": options}}, mapping)
+
+        self.assertEqual(result["selections"], "First,Last")
+
     def test_mapping_nonexisting_field(self):
         result = parse_issue(
             self.issue,
@@ -123,3 +154,24 @@ class TestParseIssue(TestCase):
         self.assertEqual(result["dict_legacy_key"], "legacyKey")
         self.assertEqual(result["dict_legacy_name"], "legacyName")
         self.assertEqual(result["watchers"], 10)
+
+
+class TestJiraJQL(TestCase):
+    def test_child_column_first_seen_on_later_page(self):
+        first = {"key": "KEY-1", "fields": {"option": {"value": "Software"}}}
+        second = {"key": "KEY-2", "fields": {"option": {"value": "Software", "child": {"value": "Editor"}}}}
+        runner = JiraJQL({"url": "https://jira.example.com"})
+        runner.get_response = Mock(
+            side_effect=[
+                (Mock(**{"json.return_value": {"issues": [first], "isLast": False, "nextPageToken": "page2"}}), None),
+                (Mock(**{"json.return_value": {"issues": [second], "isLast": True}}), None),
+            ]
+        )
+        query = {"jql": "project = KEY", "fieldMapping": {"option.value": "parent", "option.child.value": "child"}}
+
+        result, error = runner.run_query(json.dumps(query), None)
+
+        self.assertIsNone(error)
+        self.assertEqual([column["name"] for column in result["columns"]], ["key", "parent", "child"])
+        self.assertNotIn("child", result["rows"][0])
+        self.assertEqual(result["rows"][1]["child"], "Editor")

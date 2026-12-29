@@ -65,6 +65,19 @@ return (in this example 'id' member of the 'priority' field):
     	}
     }
 
+For a cascading select field, use dots to select the parent and child values
+as separate columns. Replace `customfield_13592` with your Jira field ID.
+
+    {
+        "fields": "summary,customfield_13592",
+        "fieldMapping": {
+            "customfield_13592.value": "parent",
+            "customfield_13592.child.value": "child"
+        }
+    }
+
+If an issue has only a parent selection, its row omits the child value.
+
 Here's a more complex example combining the different filter options:
 
     {
