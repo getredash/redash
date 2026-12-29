@@ -1,9 +1,12 @@
 from unittest import TestCase
 
 from mock import MagicMock
+from sqlalchemy import event
 from werkzeug.exceptions import BadRequest
 
 from redash.handlers.base import paginate
+from redash.models import Query, db
+from tests import BaseTestCase
 
 
 class DummyResults:
@@ -33,3 +36,23 @@ class TestPaginate(TestCase):
     def test_raises_error_for_bad_page_size(self):
         self.assertRaises(BadRequest, lambda: paginate(self.query_set, 1, 251, lambda x: x))
         self.assertRaises(BadRequest, lambda: paginate(self.query_set, 1, -1, lambda x: x))
+
+
+class TestPaginateQueries(BaseTestCase):
+    def test_counts_results_once(self):
+        for _ in range(3):
+            self.factory.create_query()
+        statements = []
+
+        def record(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        event.listen(db.engine, "before_cursor_execute", record)
+        try:
+            page = paginate(Query.query, 1, 2, lambda q: q.id)
+        finally:
+            event.remove(db.engine, "before_cursor_execute", record)
+
+        self.assertEqual(page["count"], 3)
+        self.assertEqual(len(page["results"]), 2)
+        self.assertEqual(len([s for s in statements if "count(" in s.lower()]), 1)
