@@ -430,6 +430,50 @@ def should_schedule_next(previous_iteration, now, interval, time=None, day_of_we
     return now > next_iteration
 
 
+# Active hours and days only apply to schedules that refresh more than once a day.
+ACTIVE_WINDOW_MAX_INTERVAL = 24 * 60 * 60
+
+
+def _minutes_since_midnight(time_of_day):
+    hour, minute = time_of_day.split(":")
+    return int(hour) * 60 + int(minute)
+
+
+def is_within_active_window(now, start=None, end=None, days=None, timezone=None):
+    """Return whether ``now`` falls inside a schedule's active window.
+
+    ``start`` and ``end`` are "HH:MM" times of day and ``days`` is a list of weekday names
+    (as in ``calendar.day_name``), all in ``timezone`` (UTC when not set). Both ends of the
+    time range are inclusive. When ``start`` is later than ``end`` the window spans midnight,
+    and the part after midnight belongs to the day the window started on. Without any
+    restriction set, every moment is inside the window. Setting only one of ``start`` and
+    ``end`` raises ``ValueError``.
+    """
+    if bool(start) != bool(end):
+        raise ValueError("Both active_start and active_end must be set")
+
+    local_now = now.astimezone(pytz.timezone(timezone) if timezone else pytz.utc)
+    window_day = local_now
+
+    if start and end:
+        current = local_now.hour * 60 + local_now.minute
+        start_minutes = _minutes_since_midnight(start)
+        end_minutes = _minutes_since_midnight(end)
+
+        if start_minutes <= end_minutes:
+            if not start_minutes <= current <= end_minutes:
+                return False
+        elif current <= end_minutes:
+            window_day = local_now - datetime.timedelta(days=1)
+        elif current < start_minutes:
+            return False
+
+    if days:
+        return calendar.day_name[window_day.weekday()] in days
+
+    return True
+
+
 @gfk_type
 @generic_repr(
     "id",
@@ -617,6 +661,20 @@ class Query(ChangeTrackingMixin, TimestampMixin, BelongsToOrgMixin, db.Model):
 
                     if schedule_until <= now:
                         continue
+
+                interval = query.schedule.get("interval")
+                if (
+                    interval is not None
+                    and int(interval) < ACTIVE_WINDOW_MAX_INTERVAL
+                    and not is_within_active_window(
+                        now,
+                        query.schedule.get("active_start"),
+                        query.schedule.get("active_end"),
+                        query.schedule.get("active_days"),
+                        query.schedule.get("timezone"),
+                    )
+                ):
+                    continue
 
                 retrieved_at = scheduled_queries_executions.get(query.id) or (
                     query.latest_query_data and query.latest_query_data.retrieved_at

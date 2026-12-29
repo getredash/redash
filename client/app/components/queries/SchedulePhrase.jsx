@@ -1,5 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
+import moment from "moment";
 import Tooltip from "@/components/Tooltip";
 import PlainButton from "@/components/PlainButton";
 import { localizeTime, durationHumanize } from "@/lib/utils";
@@ -38,6 +39,17 @@ export default class SchedulePhrase extends React.Component {
     }
     if (dayOfWeek) {
       full += ` on ${dayOfWeek}`;
+    }
+
+    const { active_start: activeStart, active_end: activeEnd, active_days: activeDays, timezone } = this.props.schedule;
+    if (activeStart && activeEnd) {
+      full += ` between ${activeStart} and ${activeEnd}`;
+    }
+    if (activeDays && activeDays.length > 0) {
+      full += ` on ${activeDays.map((day) => moment.weekdaysShort(moment.weekdays().indexOf(day))).join(", ")}`;
+    }
+    if (timezone && (activeStart || (activeDays && activeDays.length > 0))) {
+      full += ` (${timezone})`;
     }
 
     return [short, full];

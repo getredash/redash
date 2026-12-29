@@ -22,6 +22,10 @@ export const RefreshScheduleType = PropTypes.shape({
   time: PropTypes.string,
   day_of_week: PropTypes.string,
   until: PropTypes.string,
+  active_start: PropTypes.string,
+  active_end: PropTypes.string,
+  active_days: PropTypes.arrayOf(PropTypes.string),
+  timezone: PropTypes.string,
 });
 
 export const RefreshScheduleDefault = {

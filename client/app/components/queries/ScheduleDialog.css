@@ -33,6 +33,36 @@ a.schedule-phrase {
   cursor: pointer;
 }
 
+.schedule-component.multiline > * {
+  vertical-align: top;
+}
+
+.schedule-component.multiline > div {
+  width: calc(100% - 97px);
+}
+
+.schedule-component.multiline h5 {
+  margin-top: 0;
+  line-height: 22px;
+}
+
+.active-hours-range {
+  margin-top: 5px;
+}
+
+.active-hours-range > span {
+  margin: 0 6px;
+}
+
+.active-days .ant-tag {
+  margin-right: 4px;
+}
+
+.active-days .hint {
+  opacity: 0.4;
+  margin-top: 5px;
+}
+
 .utc {
   opacity: 0.4;
   margin-left: 10px;

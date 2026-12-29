@@ -182,6 +182,68 @@ test.describe("Refresh Schedule dialog", () => {
     await expect(dialog.locator('[data-testid="ends"] .ant-picker input')).toHaveValue(nextMonth20th);
   });
 
+  test("active hours and days are stored in the browser's time zone and cleared for daily schedules", async ({
+    page,
+    api,
+    seed,
+  }) => {
+    const id = await openQuery(page, api, seed.dataSources.postgres);
+    const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+    let dialog = await openScheduleDialog(page);
+    await pickInterval(page, dialog, "5 minutes");
+    const activeHours = dialog.locator('[data-testid="active-hours"]');
+    const dayTags = dialog.locator('[data-testid="active-days"] .ant-tag-checkable');
+    await expect(activeHours.locator(".ant-radio-wrapper-checked")).toHaveText("All day");
+    await expect(dayTags).toHaveText(["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]);
+    await expect(dialog.locator('[data-testid="active-days"]')).toContainText("Every day");
+
+    await activeHours.locator(".ant-radio-wrapper").filter({ hasText: "Between" }).click();
+    await expect(activeHours.locator(".ant-picker input").first()).toHaveValue("09:00");
+    await expect(activeHours.locator(".ant-picker input").last()).toHaveValue("18:00");
+    for (const index of [1, 2, 3, 4, 5]) {
+      await dayTags.nth(index).click();
+    }
+    // The browser runs in Asia/Jerusalem: the window is kept in that zone, not converted to UTC
+    await expect(dialog.locator('[data-testid="active-timezone"]')).toContainText("Asia/Jerusalem");
+    await confirmSchedule(page, dialog);
+
+    await expect.poll(savedSchedule(api, id)).toEqual({
+      interval: 300,
+      time: null,
+      day_of_week: null,
+      until: null,
+      active_start: "09:00",
+      active_end: "18:00",
+      active_days: weekdays,
+      timezone: "Asia/Jerusalem",
+    });
+    await expect(scheduleLink(page)).toHaveText("Every 5 minutes");
+    await expect(await scheduleTooltip(page)).toHaveText(
+      "Refreshes every 5 minutes between 09:00 and 18:00 on Mon, Tue, Wed, Thu, Fri (Asia/Jerusalem)"
+    );
+
+    await page.reload();
+    dialog = await openScheduleDialog(page);
+    await expect(activeHours.locator(".ant-radio-wrapper-checked")).toHaveText("Between");
+    await expect(activeHours.locator(".ant-picker input").first()).toHaveValue("09:00");
+    await expect(activeHours.locator(".ant-picker input").last()).toHaveValue("18:00");
+    await expect(dialog.locator('[data-testid="active-days"] .ant-tag-checkable-checked')).toHaveText([
+      "Mo",
+      "Tu",
+      "We",
+      "Th",
+      "Fr",
+    ]);
+
+    // Daily schedules have no active window: switching to one drops it
+    await pickInterval(page, dialog, "1 day");
+    await expect(dialog.locator('[data-testid="active-hours"], [data-testid="active-days"]')).toHaveCount(0);
+    await confirmSchedule(page, dialog);
+    const utc = await browserTimeToUtc(page, "00:15");
+    await expect.poll(savedSchedule(api, id)).toEqual({ interval: 86400, time: utc, day_of_week: null, until: null });
+  });
+
   test("Cancel keeps the schedule, the source view shows it, and 'Never' removes it", async ({ page, api, seed }) => {
     const fiveMinutes = { interval: 300, time: null, day_of_week: null, until: null };
     const id = await openQuery(page, api, seed.dataSources.postgres, fiveMinutes);
