@@ -1,8 +1,17 @@
 import textwrap
 from unittest import TestCase
+from unittest.mock import patch
 
 from redash import settings
-from redash.models import OPERATORS, Alert, db, next_state
+from redash.models import (
+    OPERATORS,
+    Alert,
+    Organization,
+    Query,
+    QueryResult,
+    db,
+    next_state,
+)
 from tests import BaseTestCase
 
 
@@ -122,6 +131,39 @@ class TestAlertEvaluate(BaseTestCase):
     def test_evaluate_return_unknown_when_value_is_none(self):
         alert = self.create_alert(get_results(None))
         self.assertEqual(alert.evaluate(), Alert.UNKNOWN_STATE)
+
+
+class TestSparseAlertResults(TestCase):
+    def setUp(self):
+        data = {
+            "columns": [{"name": "key"}, {"name": "child"}],
+            "rows": [{"key": "KEY-1"}, {"key": "KEY-2", "child": 0}, {"key": "KEY-3"}],
+        }
+        with patch.object(Query, "record_changes"):
+            query = Query(org=Organization(slug="default"), latest_query_data=QueryResult(data=data))
+        self.alert = Alert(
+            query_rel=query,
+            state=Alert.UNKNOWN_STATE,
+            options={"selector": "first", "op": "equals", "column": "key", "value": "KEY-1"},
+        )
+
+    def test_missing_cells_render_in_column_order(self):
+        template = "{{#QUERY_RESULT_TABLE}}{{#.}}[{{.}}]{{/.}}{{/QUERY_RESULT_TABLE}}"
+
+        self.assertEqual(self.alert.render_template(template), "[KEY-1][][KEY-2][0][KEY-3][]")
+
+    def test_missing_numeric_cell_returns_unknown(self):
+        self.alert.options["column"] = "child"
+        rows = self.alert.query_rel.latest_query_data.data["rows"]
+        rows[0]["child"] = 1
+        for selector in ("min", "max"):
+            self.alert.options["selector"] = selector
+            with self.subTest(selector=selector, cell="missing"):
+                self.assertEqual(self.alert.evaluate(), Alert.UNKNOWN_STATE)
+            rows[2]["child"] = None
+            with self.subTest(selector=selector, cell="null"):
+                self.assertEqual(self.alert.evaluate(), Alert.UNKNOWN_STATE)
+            del rows[2]["child"]
 
 
 class TestNextState(TestCase):
