@@ -9,6 +9,7 @@ import pytest
 from redash.query_runner.query_results import (
     CreateTableError,
     PermissionError,
+    Results,
     _load_query,
     create_table,
     extract_cached_query_ids,
@@ -37,6 +38,31 @@ class TestExtractQueryIds(TestCase):
     def test_finds_queries_with_whitespace_characters(self):
         query = "SELECT * FROM    query_123 a JOIN\tquery_4566 b ON a.id=b.parent_id JOIN\r\nquery_78 c ON b.id=c.parent_id"
         self.assertEqual([123, 4566, 78], extract_query_ids(query))
+
+    def test_ignores_commented_out_queries(self):
+        query = "SELECT *\n-- FROM query_123\nFROM query_124"
+        self.assertEqual([124], extract_query_ids(query))
+
+    def test_comments_between_tokens_act_as_whitespace(self):
+        query = "SELECT '--' FROM/* source */query_1 JOIN -- second source\nquery_2"
+        self.assertEqual([1, 2], extract_query_ids(query))
+
+
+class TestResults(TestCase):
+    @mock.patch("redash.query_runner.query_results.get_query_results")
+    def test_only_loads_active_queries(self, load):
+        load.return_value = {"columns": [{"name": "id"}], "rows": [{"id": 42}]}
+        query = """
+            SELECT '/*' AS marker, id FROM param_query_1_{name=a--b}
+            /* JOIN cached_query_2
+               JOIN param_query_3_{name=c} */
+            -- JOIN query_4
+        """
+        result, error = Results({}).run_query(query, None)
+
+        self.assertIsNone(error)
+        self.assertEqual([{"marker": "/*", "id": 42}], result["rows"])
+        load.assert_called_once_with(None, "1", False, "name=a--b")
 
 
 class TestCreateTable(TestCase):
