@@ -74,6 +74,7 @@ RUN apt-get update && \
 
 ARG TARGETPLATFORM
 RUN <<EOF
+  set -e
   if [ "$TARGETPLATFORM" = "linux/amd64" ]; then
     curl https://packages.microsoft.com/keys/microsoft-2025.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
     curl https://packages.microsoft.com/config/debian/13/prod.list > /etc/apt/sources.list.d/mssql-release.list
