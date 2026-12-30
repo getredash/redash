@@ -22,6 +22,9 @@ export default function Renderer({ data, options, onOptionsChange }: any) {
 
   const groups = useMemo(() => prepareData(data, optionsWithoutBounds), [data, optionsWithoutBounds]);
 
+  // Only refit new markers automatically when the map has no saved bounds.
+  const autoFitGroups = options.bounds ? null : groups;
+
   const [map, setMap] = useState(null);
 
   useEffect(() => {
@@ -47,7 +50,7 @@ export default function Renderer({ data, options, onOptionsChange }: any) {
       // @ts-expect-error ts-migrate(2531) FIXME: Object is possibly 'null'.
       map.updateBounds(options.bounds);
     }
-  }, [map, options.bounds]);
+  }, [map, options.bounds, autoFitGroups]);
 
   useEffect(() => {
     if (map && onOptionsChange) {
