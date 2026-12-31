@@ -59,6 +59,14 @@ export const KNOWN_ISSUES = {
     since: "unknown",
     title: "Query editor drops or misplaces characters typed about 100 ms apart",
   },
+  "query-overwrite-not-detected": {
+    since: "unknown",
+    title: "Saving a query that someone else changed in the meantime overwrites it without asking",
+  },
+  "expired-session-save-fails": {
+    since: "unknown",
+    title: "Saving after the session ended fails instead of asking to log in (when CSRF protection is on)",
+  },
   "added-widget-hidden-until-reload": {
     since: "unknown",
     title: "A widget added while another widget finished loading does not show until reload",
