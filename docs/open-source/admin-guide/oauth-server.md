@@ -31,7 +31,9 @@ upgrade.
 
 If Redash is behind a proxy that requires users to sign in, applications also need to
 reach `/oauth/token`, `/oauth/revoke` and
-`/.well-known/oauth-authorization-server` without going through that sign in.
+`/.well-known/oauth-authorization-server` without going through that sign in. With
+multiple organizations, use the addresses listed at
+`/.well-known/oauth-authorization-server/<organization slug>` instead.
 
 ## Registering applications
 
@@ -45,7 +47,8 @@ This prints the client ID and secret to configure in the application. The secret
 shown again.
 
 - Leave out `--confidential` for applications that can't keep a secret, such as
-  desktop, command line and browser applications.
+  desktop and command line applications. Applications that run entirely in the browser
+  aren't supported, because Redash doesn't accept their requests from other sites.
 - Redirect URIs must use HTTPS, or HTTP with `localhost`, `127.0.0.1` or `[::1]`. The
   port of local addresses is ignored, because these applications usually pick any
   port that's free.

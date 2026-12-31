@@ -281,11 +281,22 @@ def create_server(app):
 
 def check_settings():
     parts = urlsplit(settings.HOST)
-    if not is_secure_transport(settings.HOST) or parts.path.strip("/") or parts.query or parts.fragment:
+    # Accessing the port validates it.
+    parts.port
+    if (
+        not is_secure_transport(settings.HOST)
+        or not parts.hostname
+        or "@" in parts.netloc
+        or parts.path.strip("/")
+        or parts.query
+        or parts.fragment
+    ):
         raise ValueError(
             "REDASH_OAUTH_SERVER_ENABLED requires REDASH_HOST to be the public address of Redash: "
             "https://redash.example.com, or http://localhost for development."
         )
+    if settings.OAUTH_SERVER_ACCESS_TOKEN_LIFETIME <= 0 or settings.OAUTH_SERVER_REFRESH_TOKEN_LIFETIME <= 0:
+        raise ValueError("The lifetimes of OAuth tokens must be positive.")
 
 
 def is_authenticated_by_credentials():

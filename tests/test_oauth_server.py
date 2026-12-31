@@ -142,6 +142,15 @@ class TestCheckSettings(BaseTestCase):
         for host in ("", "redash.example.com", "http://redash.example.com", "https://example.com/redash"):
             with patch.object(settings, "HOST", host), self.assertRaises(ValueError):
                 check_settings()
+        for host in ("https://", "https://:443", "https://redash.example.com:port", "https://user@example.com"):
+            with patch.object(settings, "HOST", host), self.assertRaises(ValueError, msg=host):
+                check_settings()
+
+    def test_lifetimes(self):
+        for name in ("OAUTH_SERVER_ACCESS_TOKEN_LIFETIME", "OAUTH_SERVER_REFRESH_TOKEN_LIFETIME"):
+            with patch.object(settings, "HOST", HOST), patch.object(settings, name, 0):
+                with self.assertRaises(ValueError):
+                    check_settings()
 
 
 class TestRedirectURIs(BaseTestCase):
@@ -166,6 +175,8 @@ class TestRedirectURIs(BaseTestCase):
             self.assertTrue(redirect_uri_matches(registered, "http://localhost:51234/callback"))
             self.assertTrue(redirect_uri_matches(registered, "http://localhost/callback"))
         self.assertTrue(redirect_uri_matches("http://[::1]/callback", "http://[::1]:51234/callback"))
+        self.assertTrue(redirect_uri_matches("HTTP://localhost/callback", "HTTP://localhost:51234/callback"))
+        self.assertFalse(redirect_uri_matches("HTTP://localhost/callback", "http://localhost:51234/other"))
 
     def test_everything_else_has_to_match(self):
         for requested in (

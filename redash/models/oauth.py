@@ -57,7 +57,7 @@ def redirect_uri_matches(registered, requested):
         return False
     # Native apps listen on whatever port is free, so the port of a loopback URI is ignored
     # (RFC 8252, section 7.3). Everything else still has to be identical.
-    prefix, rest = re.fullmatch(r"(http://(?:\[::1\]|[^/:?]+))(?::\d+)?(.*)", registered).groups()
+    prefix, rest = re.fullmatch(r"(http://(?:\[::1\]|[^/:?]+))(?::\d+)?(.*)", registered, re.IGNORECASE).groups()
     return re.fullmatch(re.escape(prefix) + r"(?::\d{1,5})?" + re.escape(rest), requested) is not None
 
 
