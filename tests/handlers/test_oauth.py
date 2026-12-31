@@ -41,7 +41,7 @@ class TestConnections(OAuthResourceTestCase):
         self.assertEqual(self.api("GET", "/api/queries", other_token).status_code, 200)
 
     def test_revoke_disabled(self):
-        client = self.create_client(client_id="off", disabled_at=utcnow())
+        client = self.create_client(client_id="off", name="Zzz", disabled_at=utcnow())
         token = self.create_token(client=client)
         self.assertEqual([c["is_disabled"] for c in self.list()], [True])
         (listed,) = self.make_request("get", "/api/oauth/clients", user=self.factory.create_admin()).json[1:]

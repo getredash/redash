@@ -145,7 +145,7 @@ class OAuthGrant(db.Model):
 
     @classmethod
     def connected(cls):
-        """Grants that a client can use to get access, unless the client is disabled."""
+        """Grants with tokens that still work, or that would if the client wasn't disabled."""
         now = utcnow()
         tokens = OAuthToken.query.filter(
             OAuthToken.grant_id == cls.id,
