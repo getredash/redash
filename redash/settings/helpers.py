@@ -42,6 +42,7 @@ def is_secure_public_address(url):
         return False
     return (
         is_secure_transport(url)
+        and bool(parts.hostname)
         and "@" not in parts.netloc
         and not parts.path.strip("/")
         and not parts.query

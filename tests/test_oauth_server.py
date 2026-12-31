@@ -25,6 +25,7 @@ from redash.models.oauth import (
     redirect_uri_matches,
     validate_redirect_uri,
 )
+from redash.settings.helpers import is_secure_public_address
 from redash.utils import utcnow
 from tests import BaseTestCase, authenticate_request
 from tests.test_migrations import run_migration
@@ -154,6 +155,12 @@ class TestCheckSettings(BaseTestCase):
         for host in ("https://", "https://:443", "https://redash.example.com:port", "https://user@example.com"):
             with patch.object(settings, "HOST", host), self.assertRaises(ValueError, msg=host):
                 check_settings()
+
+    def test_host_is_needed_with_insecure_transport(self):
+        # Authlib accepts any address with this setting, which is for development.
+        with patch.dict(os.environ, {"AUTHLIB_INSECURE_TRANSPORT": "1"}):
+            for host in ("", "https://", "https://:443"):
+                self.assertFalse(is_secure_public_address(host), host)
 
     def test_enabled_by_default_with_a_suitable_host(self):
         for host, enabled, expected in (
