@@ -1,0 +1,76 @@
+---
+title: OAuth Server
+description: Let users give other applications access to Redash without sharing an API key
+---
+
+Redash can act as an OAuth 2.1 authorization server. Users approve an
+application on a Redash page, and the application gets its own access, which is
+limited to what the user approved and can be revoked without affecting anything
+else.
+
+This is unrelated to signing in to Redash with Google or another OpenID Connect
+provider.
+
+:::caution
+The Redash API doesn't accept OAuth tokens yet. At this point applications can be
+registered and get tokens, which is useful for trying out the flow. Use API keys to
+access the API.
+:::
+
+## Configuration
+
+Add the following to your environment variables:
+
+- `REDASH_OAUTH_SERVER_ENABLED`: Set to `true` to enable the OAuth server.
+- `REDASH_HOST`: The public address of your Redash instance, such as
+  `https://redash.example.com`. It must use HTTPS (except for `localhost`) and
+  can't have a path.
+
+Redash creates the tables it needs when you run database migrations as part of the
+upgrade.
+
+If Redash is behind a proxy that requires users to sign in, applications also need to
+reach `/oauth/token`, `/oauth/revoke` and
+`/.well-known/oauth-authorization-server` without going through that sign in.
+
+## Registering applications
+
+Register an application with the address it sends users back to:
+
+```
+python manage.py oauth_clients create "My App" --redirect-uri https://app.example.com/callback --confidential
+```
+
+This prints the client ID and secret to configure in the application. The secret isn't
+shown again.
+
+- Leave out `--confidential` for applications that can't keep a secret, such as
+  desktop, command line and browser applications.
+- Redirect URIs must use HTTPS, or HTTP with `localhost`, `127.0.0.1` or `[::1]`. The
+  port of local addresses is ignored, because these applications usually pick any
+  port that's free.
+- Use `--scope` to limit what the application may ask for.
+- Use `--org` if you have multiple organizations.
+
+Use the `list`, `disable`, `enable` and `delete` commands to manage applications.
+Disabling an application also stops the access users already gave it.
+
+## Scopes
+
+| Scope     | Access                                                                    |
+| --------- | ------------------------------------------------------------------------- |
+| `read`    | View queries, dashboards, alerts, query results and data source schemas   |
+| `execute` | Run queries, which can also change data if the data source allows it      |
+| `write`   | Create and change queries, dashboards and alerts                          |
+
+An application never gets more access than the user who approved it. Without a scope
+in its request, it gets `read`.
+
+## Details for application developers
+
+- The endpoints are listed at `/.well-known/oauth-authorization-server`. With
+  multiple organizations, add the organization's slug to the end of the URL.
+- Only the authorization code flow is supported. PKCE with `S256` is always required.
+- Access tokens are valid for an hour by default. Every use of a refresh token
+  returns a new one. Using a refresh token twice revokes the access altogether, so
+  store the new one before using it.
