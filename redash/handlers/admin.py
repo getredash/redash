@@ -7,6 +7,7 @@ from redash.handlers.base import json_response, record_event
 from redash.monitor import rq_status
 from redash.permissions import require_super_admin
 from redash.serializers import QuerySerializer
+from redash.tasks import fill_search_index
 from redash.utils import json_loads
 
 
@@ -52,3 +53,19 @@ def queries_rq_status():
     )
 
     return json_response(rq_status())
+
+
+@routes.route("/api/admin/search_index/rebuild", methods=["POST"])
+@require_super_admin
+@login_required
+def rebuild_search_index():
+    models.search.request_rebuild()
+    fill_search_index.delay()
+
+    record_event(
+        current_org,
+        current_user._get_current_object(),
+        {"action": "rebuild", "object_type": "search_index"},
+    )
+
+    return json_response(models.search.get_progress())

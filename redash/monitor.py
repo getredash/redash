@@ -5,7 +5,7 @@ from rq.registry import StartedJobRegistry
 from sqlalchemy import text
 
 from redash import __version__, redis_connection, rq_redis_connection, settings
-from redash.models import Dashboard, Query, QueryResult, Widget, db
+from redash.models import Dashboard, Query, QueryResult, Widget, db, search
 
 
 def get_redis_status():
@@ -55,6 +55,7 @@ def get_status():
     status["manager"]["queues"] = get_queues_status()
     status["database_metrics"] = {}
     status["database_metrics"]["metrics"] = get_db_sizes()
+    status["search_index"] = search.get_progress()
 
     return status
 

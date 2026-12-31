@@ -7,6 +7,7 @@ import Layout from "@/components/admin/Layout";
 import * as StatusBlock from "@/components/admin/StatusBlock";
 
 import { axios } from "@/services/axios";
+import notification from "@/services/notification";
 import recordEvent from "@/services/recordEvent";
 import routes from "@/services/routes";
 
@@ -25,6 +26,8 @@ class SystemStatus extends React.Component {
     queues: [],
     manager: null,
     databaseMetrics: {},
+    searchIndex: null,
+    isRebuilding: false,
     status: {},
   };
 
@@ -39,22 +42,46 @@ class SystemStatus extends React.Component {
     clearTimeout(this._refreshTimer);
   }
 
+  // Refresh more often while there's progress to show.
+  scheduleRefresh = () => {
+    const { searchIndex } = this.state;
+    const isUpdating = searchIndex && searchIndex.indexed < searchIndex.total;
+    clearTimeout(this._refreshTimer);
+    this._refreshTimer = setTimeout(this.refresh, (isUpdating ? 5 : 60) * 1000);
+  };
+
+  rebuildSearchIndex = () => {
+    this.setState({ isRebuilding: true });
+    axios
+      .post("api/admin/search_index/rebuild")
+      .then((searchIndex) => this.setState({ searchIndex, isRebuilding: false }, this.scheduleRefresh))
+      .catch(() => {
+        this.setState({ isRebuilding: false });
+        notification.error("Failed starting to rebuild the search index.");
+      });
+  };
+
   refresh = () => {
     axios
       .get("/status.json")
       .then((data) => {
-        this.setState({
-          queues: data.manager.queues,
-          manager: {
-            startedAt: data.manager.started_at * 1000,
-            lastRefreshAt: data.manager.last_refresh_at * 1000,
-            outdatedQueriesCount: data.manager.outdated_queries_count,
+        this.setState(
+          {
+            queues: data.manager.queues,
+            manager: {
+              startedAt: data.manager.started_at * 1000,
+              lastRefreshAt: data.manager.last_refresh_at * 1000,
+              outdatedQueriesCount: data.manager.outdated_queries_count,
+            },
+            databaseMetrics: data.database_metrics.metrics || [],
+            searchIndex: data.search_index,
+            status: omit(data, ["workers", "manager", "database_metrics", "search_index"]),
           },
-          databaseMetrics: data.database_metrics.metrics || [],
-          status: omit(data, ["workers", "manager", "database_metrics"]),
-        });
+          this.scheduleRefresh
+        );
       })
       .catch((error) => this.props.onError(error));
+    // Also when the request fails.
     this._refreshTimer = setTimeout(this.refresh, 60 * 1000);
   };
 
@@ -74,6 +101,13 @@ class SystemStatus extends React.Component {
             </div>
             <div className="system-status-page-block">
               <StatusBlock.DatabaseMetrics info={this.state.databaseMetrics} />
+            </div>
+            <div className="system-status-page-block">
+              <StatusBlock.SearchIndex
+                info={this.state.searchIndex}
+                isRebuilding={this.state.isRebuilding}
+                onRebuild={this.rebuildSearchIndex}
+              />
             </div>
           </div>
         </div>

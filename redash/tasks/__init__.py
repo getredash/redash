@@ -20,4 +20,5 @@ from redash.tasks.schedule import (
     rq_scheduler,
     schedule_periodic_jobs,
 )
+from redash.tasks.search import fill_search_index
 from redash.tasks.worker import Job, Queue, Worker

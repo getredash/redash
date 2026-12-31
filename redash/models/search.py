@@ -7,11 +7,14 @@ It only holds what's needed to find an item. Who can see it, and whether it's a 
 from the live tables when searching.
 """
 
-from sqlalchemy import delete, func, literal, literal_column, select
+from datetime import datetime
+
+from sqlalchemy import and_, delete, func, literal, literal_column, or_, select, text
 from sqlalchemy.dialects.postgresql import TSVECTOR, aggregate_order_by, insert
 from sqlalchemy.event import listens_for
 from sqlalchemy.orm import Session, object_session
 
+from redash import redis_connection
 from redash.models import Alert, Dashboard, Query, Widget
 from redash.models.base import Column, db, key_type
 
@@ -23,6 +26,9 @@ SEARCH_CONFIG = literal_column("'pg_catalog.simple'::regconfig")
 
 # A tsvector can't be larger than 1MB, and going over that is an error that would fail the save.
 MAX_INDEXED_LENGTH = 200000
+
+REBUILD_KEY = "search_index:rebuild_requested_at"
+COMPLETE_KEY = "search_index:complete"
 
 QUERY = "query"
 DASHBOARD = "dashboard"
@@ -48,9 +54,9 @@ class SearchDocument(db.Model):
         return f"<SearchDocument {self.object_type} {self.object_id}>"
 
 
-def _vector(text, weight):
-    text = func.left(func.coalesce(text, ""), MAX_INDEXED_LENGTH)
-    words = func.translate(text, PUNCTUATION, " " * len(PUNCTUATION))
+def _vector(column, weight):
+    value = func.left(func.coalesce(column, ""), MAX_INDEXED_LENGTH)
+    words = func.translate(value, PUNCTUATION, " " * len(PUNCTUATION))
     return func.setweight(func.to_tsvector(SEARCH_CONFIG, words), literal_column(f"'{weight}'"))
 
 
@@ -211,3 +217,80 @@ def _write_changed_documents(session, flush_context):
         lock = select(model.id).where(model.id.in_(ids)).order_by(model.id).with_for_update(key_share=True)
         session.connection().execute(lock).all()
         write_documents(session.connection(), object_type, ids)
+
+
+def _outdated_documents(source, object_type):
+    """The join to an item's document, and the condition for it being missing or due for a rebuild."""
+    join = and_(SearchDocument.object_type == object_type, SearchDocument.object_id == source.model.id)
+    outdated = SearchDocument.object_id.is_(None)
+    requested_at = redis_connection.get(REBUILD_KEY)
+    if requested_at:
+        outdated = or_(outdated, SearchDocument.indexed_at < datetime.fromisoformat(requested_at))
+    return join, outdated
+
+
+def fill_batch(object_type, after_id, size):
+    """Write the documents of the next items that need it, and return the last item's id.
+
+    Needs to be committed after each batch, as it locks the items. Being locked, they can't change
+    until their documents are saved, so newer text is never replaced with older one. Items that
+    someone else has locked are skipped: they're either being saved, which writes the document too, or
+    done by another run of the job.
+    """
+    source = SOURCES[object_type]
+    model = source.model
+    join, outdated = _outdated_documents(source, object_type)
+    statement = source.select(model.id).outerjoin(SearchDocument, join).where(outdated)
+    if after_id is not None:
+        statement = statement.where(model.id > after_id)
+    statement = statement.order_by(model.id).limit(size).with_for_update(key_share=True, skip_locked=True, of=model)
+
+    ids = db.session.scalars(statement).all()
+    if not ids:
+        return None
+    write_documents(db.session.connection(), object_type, ids)
+    return ids[-1]
+
+
+def delete_orphans():
+    """Delete documents without an item, for example after changing the database directly."""
+    for object_type, source in SOURCES.items():
+        live = source.select(source.model.id).where(source.model.id == SearchDocument.object_id)
+        db.session.execute(
+            delete(SearchDocument).where(SearchDocument.object_type == object_type, ~live.exists()),
+            execution_options={"synchronize_session": False},
+        )
+
+
+def request_rebuild():
+    """Have the background job write all documents again. The current ones can be searched until then."""
+    # The time of the database, as it's compared to indexed_at.
+    now = db.session.scalar(text("SELECT clock_timestamp()"))
+    redis_connection.set(REBUILD_KEY, now.isoformat())
+
+
+def get_progress():
+    total = indexed = 0
+    for object_type, source in SOURCES.items():
+        join, outdated = _outdated_documents(source, object_type)
+        counts = source.select(func.count(), func.count().filter(~outdated)).outerjoin(SearchDocument, join)
+        type_total, type_indexed = db.session.execute(counts).one()
+        total += type_total
+        indexed += type_indexed
+    return {"total": total, "indexed": indexed}
+
+
+def update_completeness():
+    """Remember whether any documents are missing, as it's too slow to check in every search."""
+    for object_type, source in SOURCES.items():
+        document = select(SearchDocument.object_id).where(
+            SearchDocument.object_type == object_type, SearchDocument.object_id == source.model.id
+        )
+        if db.session.scalar(source.select(source.model.id).where(~document.exists()).limit(1)) is not None:
+            redis_connection.delete(COMPLETE_KEY)
+            return
+    redis_connection.set(COMPLETE_KEY, 1)
+
+
+def is_complete():
+    return bool(redis_connection.exists(COMPLETE_KEY))

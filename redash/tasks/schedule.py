@@ -16,6 +16,8 @@ from redash.tasks.queries import (
     refresh_schemas,
     remove_ghost_locks,
 )
+from redash.tasks.search import TIMEOUT as SEARCH_INDEX_TIMEOUT
+from redash.tasks.search import fill_search_index
 from redash.tasks.worker import Queue
 
 logger = logging.getLogger(__name__)
@@ -77,6 +79,7 @@ def periodic_job_definitions():
             "func": send_aggregated_errors,
             "interval": timedelta(minutes=settings.SEND_FAILURE_EMAIL_INTERVAL),
         },
+        {"func": fill_search_index, "timeout": SEARCH_INDEX_TIMEOUT, "interval": timedelta(minutes=10)},
     ]
 
     if settings.VERSION_CHECK:

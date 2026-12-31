@@ -1,8 +1,10 @@
 import { toPairs } from "lodash";
 import React from "react";
 
+import Button from "antd/lib/button";
 import List from "antd/lib/list";
 import Card from "antd/lib/card";
+import Progress from "antd/lib/progress";
 import TimeAgo from "@/components/TimeAgo";
 
 import { toHuman, prettySize } from "@/lib/utils";
@@ -94,6 +96,35 @@ export function Manager({ info }) {
     <Card title="Manager" size="small">
       {!info && <div className="text-muted text-center">No data</div>}
       {info && <List size="small" itemLayout="vertical" dataSource={items} renderItem={(item) => item} />}
+    </Card>
+  );
+}
+
+export function SearchIndex({ info, onRebuild, isRebuilding }) {
+  // Rounded down, to only show 100% when it's done.
+  const percent = info && info.total > 0 ? Math.floor((info.indexed / info.total) * 100) : 100;
+  const isUpToDate = percent === 100;
+
+  return (
+    <Card
+      title="Search Index"
+      size="small"
+      extra={
+        <Button size="small" onClick={onRebuild} loading={isRebuilding}>
+          Rebuild
+        </Button>
+      }
+    >
+      {!info && <div className="text-muted text-center">No data</div>}
+      {info && (
+        <React.Fragment>
+          <Progress percent={percent} />
+          <div className="text-muted">
+            {isUpToDate ? "Up to date" : "Updating in the background"}: {info.indexed} of {info.total} queries,
+            dashboards and alerts
+          </div>
+        </React.Fragment>
+      )}
     </Card>
   );
 }
