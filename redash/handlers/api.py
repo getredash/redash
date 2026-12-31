@@ -52,6 +52,12 @@ from redash.handlers.groups import (
     GroupMemberResource,
     GroupResource,
 )
+from redash.handlers.oauth import (
+    OAuthClientDisableResource,
+    OAuthClientListResource,
+    OAuthConnectionListResource,
+    OAuthConnectionResource,
+)
 from redash.handlers.permissions import (
     CheckPermissionResource,
     ObjectPermissionsListResource,
@@ -266,6 +272,13 @@ api.add_org_resource(
     endpoint="user_regenerate_api_key",
 )
 api.add_org_resource(UserDisableResource, "/api/users/<user_id>/disable", endpoint="user_disable")
+
+api.add_org_resource(OAuthConnectionListResource, "/api/oauth/connections", endpoint="oauth_connections")
+api.add_org_resource(OAuthConnectionResource, "/api/oauth/connections/<int:client_id>", endpoint="oauth_connection")
+api.add_org_resource(OAuthClientListResource, "/api/oauth/clients", endpoint="oauth_clients")
+api.add_org_resource(
+    OAuthClientDisableResource, "/api/oauth/clients/<int:client_id>/disable", endpoint="oauth_client_disable"
+)
 
 api.add_org_resource(VisualizationListResource, "/api/visualizations", endpoint="visualizations")
 api.add_org_resource(

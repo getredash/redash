@@ -65,8 +65,19 @@ shown again.
 - Use `--scope` to limit what the application may ask for.
 - Use `--org` if you have multiple organizations.
 
-Use the `list`, `disable`, `enable` and `delete` commands to manage applications.
-Disabling an application also stops the access users already gave it.
+## Reviewing applications
+
+Admins can see all applications under **Settings > Applications**, along with how many
+users currently give each one access, and disable the ones that shouldn't be used. This
+stops the access users already gave the application, and keeps users from connecting it
+again. Enabling it again also restores access that hasn't expired.
+
+The `list`, `disable`, `enable` and `delete` commands of `oauth_clients` do the same from
+the command line. Don't use `delete` to keep out an application that connects without
+being registered, because users can connect it again.
+
+Users can see the applications they connected on their account page, and revoke their
+access.
 
 ## Scopes
 

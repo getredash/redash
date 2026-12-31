@@ -305,6 +305,7 @@ def client_config():
         "queryRefreshIntervals": settings.QUERY_REFRESH_INTERVALS,
         "googleLoginEnabled": settings.GOOGLE_OAUTH_ENABLED,
         "oidcLoginEnabled": settings.OIDC_ENABLED,
+        "oauthServerEnabled": settings.OAUTH_SERVER_ENABLED,
         "ldapLoginEnabled": settings.LDAP_LOGIN_ENABLED,
         "pageSize": settings.PAGE_SIZE,
         "pageSizeOptions": settings.PAGE_SIZE_OPTIONS,

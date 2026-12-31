@@ -21,6 +21,8 @@ import "./groups/GroupsList";
 import "./groups/GroupDataSources";
 import "./groups/GroupMembers";
 
+import "./oauth/OAuthClientsList";
+
 import "./queries-list/QueriesList";
 import "./queries/QuerySource";
 import "./queries/QueryView";

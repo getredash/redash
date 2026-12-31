@@ -42,6 +42,10 @@ UNAVAILABLE = {
     "public_dashboard": {"GET"},
     "query_regenerate_api_key": {"POST"},
     "user_regenerate_api_key": {"POST"},
+    "oauth_client_disable": {"POST", "DELETE"},
+    "oauth_clients": {"GET"},
+    "oauth_connection": {"DELETE"},
+    "oauth_connections": {"GET"},
     # Not covered by what the scopes say to users.
     "query_snippet": {"POST", "DELETE"},
     "query_snippets": {"POST"},

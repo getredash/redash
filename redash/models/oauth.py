@@ -143,6 +143,21 @@ class OAuthGrant(db.Model):
 
     __tablename__ = "oauth_grants"
 
+    @classmethod
+    def connected(cls):
+        """Grants that currently give a client access, or that it can use to get access."""
+        now = utcnow()
+        tokens = OAuthToken.query.filter(
+            OAuthToken.grant_id == cls.id,
+            db.or_(
+                OAuthToken.access_expires_at > now,
+                db.and_(OAuthToken.refresh_expires_at > now, OAuthToken.refresh_used_at.is_(None)),
+            ),
+        )
+        return cls.query.join(cls.client).filter(
+            cls.revoked_at.is_(None), OAuthClient.disabled_at.is_(None), tokens.exists()
+        )
+
     @property
     def is_active(self):
         return self.revoked_at is None and self.client.disabled_at is None and not self.user.is_disabled

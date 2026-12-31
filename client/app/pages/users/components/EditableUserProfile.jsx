@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { UserProfile } from "@/components/proptypes";
+import { clientConfig, currentUser } from "@/services/auth";
 
 import UserInfoForm from "./UserInfoForm";
 import ApiKeyForm from "./ApiKeyForm";
+import ConnectedApplications from "./ConnectedApplications";
 import PasswordForm from "./PasswordForm";
 import ToggleUserForm from "./ToggleUserForm";
 
@@ -24,6 +26,7 @@ export default function EditableUserProfile(props) {
           <ApiKeyForm user={user} onChange={setUser} />
           <hr />
           <PasswordForm user={user} />
+          {clientConfig.oauthServerEnabled && user.id === currentUser.id && <ConnectedApplications />}
         </React.Fragment>
       )}
       <hr />
