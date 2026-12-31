@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectNotState, ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { byTest } from "../../support/ui";
@@ -28,27 +29,23 @@ async function editTags(page: Page, change: { add?: string[]; remove?: string[] 
   await byTest(header(page), "EditTagsButton").click();
   const dialog = tagsDialog(page);
   // The field is disabled until the existing tags have loaded
-  await expect(dialog.locator(".ant-select")).toBeVisible();
-  await expect(dialog.locator(".ant-select")).not.toHaveClass(/ant-select-disabled/);
+  await expect(dialog.locator(ui.select.root)).toBeVisible();
+  await expectNotState(dialog.locator(ui.select.root), "selectDisabled");
   for (const tag of change.remove || []) {
-    await dialog
-      .locator(".ant-select-selection-item")
-      .filter({ hasText: tag })
-      .locator(".ant-select-selection-item-remove")
-      .click();
+    await dialog.locator(ui.select.value).filter({ hasText: tag }).locator(ui.select.valueRemove).click();
   }
   if (change.add?.length) {
-    const input = dialog.locator("input.ant-select-selection-search-input");
+    const input = dialog.locator(`input${ui.select.searchInput}`);
     for (const tag of change.add) {
       await input.fill(tag);
       await expect(input).toHaveValue(tag);
       await input.press("Enter");
-      await expect(dialog.locator(".ant-select-selection-item").filter({ hasText: tag })).toBeVisible();
+      await expect(dialog.locator(ui.select.value).filter({ hasText: tag })).toBeVisible();
     }
     // Close the suggestions, which cover the Save button
-    await dialog.locator(".ant-modal-title").click();
+    await dialog.locator(ui.dialog.title).click();
   }
-  await dialog.locator(".ant-modal-footer button.ant-btn-primary").click();
+  await dialog.locator(ui.dialog.ok).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -93,7 +90,7 @@ test.describe("Publishing, favourites, tags and archiving", () => {
 
     await byTest(page, "DashboardMoreButton").click();
     const menu = byTest(page, "DashboardMoreButtonMenu");
-    await expect(menu.locator(".ant-dropdown-menu-item")).toHaveText([
+    await expect(menu.locator(ui.dropdown.item)).toHaveText([
       "Edit",
       /^Fork\s*\(opens in a new tab\)$/,
       "Unpublish",
@@ -173,8 +170,8 @@ test.describe("Publishing, favourites, tags and archiving", () => {
 
     await byTest(page, "DashboardMoreButton").click();
     await byTest(page, "DashboardMoreButtonMenu").getByText("Archive").click();
-    await expect(confirmDialog(page).locator(".ant-modal-confirm-title")).toHaveText("Archive Dashboard");
-    await expect(confirmDialog(page).locator(".ant-modal-confirm-content")).toHaveText(
+    await expect(confirmDialog(page).locator(ui.confirm.title)).toHaveText("Archive Dashboard");
+    await expect(confirmDialog(page).locator(ui.confirm.content)).toHaveText(
       `Are you sure you want to archive the "${dashboard.name}" dashboard?`
     );
     // Cancel leaves it alone

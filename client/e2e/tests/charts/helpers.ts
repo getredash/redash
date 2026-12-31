@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type RedashApi, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, retype } from "../../support/ui";
 
@@ -91,13 +92,13 @@ export async function editVisualization(page: Page) {
 }
 
 // A dropdown that was just closed stays in the DOM while it fades out, so "open" means visible
-const openDropdown = ".ant-select-dropdown:visible";
+const openDropdown = ui.select.visibleList;
 
 /** Opens the antd Select with this `data-test` and clicks the option with that `data-test`. */
 export async function choose(page: Page, select: string, option: string) {
   await expect(page.locator(openDropdown)).toHaveCount(0);
   await byTest(page, select).first().scrollIntoViewIfNeeded();
-  await byTest(page, select).first().locator(".ant-select-selector").click();
+  await byTest(page, select).first().locator(ui.select.trigger).click();
   const item = page.locator(`${openDropdown} [data-test="${option}"]`).first();
   // Long lists are virtual: options that are not on screen do not exist until the list is scrolled
   for (let attempt = 0; attempt < 15 && (await item.count()) === 0; attempt += 1) {
@@ -110,7 +111,7 @@ export async function choose(page: Page, select: string, option: string) {
 
 /** Clicks the dialog title: closes a multi-select dropdown or a colour picker that stays open. */
 export async function clickAway(page: Page) {
-  await page.locator(".ant-modal-title").first().click();
+  await page.locator(ui.dialog.title).first().click();
 }
 
 /** The colour picker popover that is open. */
@@ -176,8 +177,8 @@ export async function setInput(page: Page, name: string, value: string) {
 /** The labels of the options of an antd Select, read by opening it; closes it again. */
 export async function optionsOf(page: Page, select: string): Promise<string[]> {
   await expect(page.locator(openDropdown)).toHaveCount(0);
-  await byTest(page, select).first().locator(".ant-select-selector").click();
-  const options = page.locator(`${openDropdown} .ant-select-item-option`);
+  await byTest(page, select).first().locator(ui.select.trigger).click();
+  const options = page.locator(`${openDropdown} ${ui.select.option}`);
   await expect(options.first()).toBeVisible();
   const labels = await options.allInnerTexts();
   await clickAway(page);
@@ -197,7 +198,7 @@ export async function saveVisualization(page: Page): Promise<SavedVisualization>
   const response = page.waitForResponse(
     (r) => /\/api\/visualizations(\/\d+)?$/.test(r.url()) && r.request().method() === "POST"
   );
-  await page.locator(".ant-modal-footer").getByRole("button", { name: "Save" }).click();
+  await page.locator(ui.dialog.footer).getByRole("button", { name: "Save" }).click();
   const saved = await (await response).json();
   await expect(editor(page)).toHaveCount(0);
   return saved;

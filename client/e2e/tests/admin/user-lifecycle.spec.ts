@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, mailbox, test } from "../../support/fixtures";
 import { byTest, dismissToasts, toast } from "../../support/ui";
 import {
@@ -42,7 +43,7 @@ test.describe("Disabling and enabling a user", () => {
     expect((await api.get(`/api/users/${user.id}`)).is_disabled).toBe(true);
 
     // The user's next click finds the session gone
-    await userPage.locator('.desktop-navbar a[href="dashboards"]').first().click();
+    await userPage.locator(`${ui.navbar.root} a[href="dashboards"]`).first().click();
     await expect(userPage.getByText("Your session has expired. Please login to continue.")).toBeVisible();
     expect((await sessionOf(userPage)).status).toBe(404);
 

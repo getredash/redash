@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type RedashApi, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, createVisualizationViaApi, retype, selectOptions } from "../../support/ui";
 
@@ -312,12 +313,12 @@ export function widgetByTitle(page: Page, queryName: string, visualizationName?:
 export const dashboardTitle = (page: Page) => page.locator(".dashboard-header h3");
 export const dashboardParameters = (page: Page) => byTest(page, "DashboardParameters");
 export const dashboardFilters = (page: Page) => byTest(page, "DashboardFilters");
-export const refreshButton = (page: Page) => page.locator(".dashboard-control .ant-btn-group button").first();
-export const refreshIntervalButton = (page: Page) => page.locator(".dashboard-control .ant-btn-group .icon-button");
+export const refreshButton = (page: Page) => page.locator(`.dashboard-control ${ui.button.group} button`).first();
+export const refreshIntervalButton = (page: Page) => page.locator(`.dashboard-control ${ui.button.group} .icon-button`);
 export const publishButton = (page: Page) => page.locator(".dashboard-control button", { hasText: "Publish" });
 export const fullscreenButton = (page: Page) => page.locator('[aria-label="Toggle fullscreen display"]');
-export const openMenu = (page: Page) => page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
-export const confirmDialog = (page: Page) => page.locator(".ant-modal-confirm");
+export const openMenu = (page: Page) => page.locator(ui.dropdown.open);
+export const confirmDialog = (page: Page) => page.locator(ui.confirm.root);
 export const NOT_FOUND = "It seems like the page you're looking for cannot be found.";
 
 /** Waits until every widget on the page has finished loading or refreshing. */
@@ -384,31 +385,30 @@ export async function addWidget(
   // "a widget added while another widget is loading" in create-and-add-widgets.spec.ts), so wait like a person would
   await settled(page);
   await byTest(page, "AddWidgetButton").click();
-  const dialog = page.locator(".ant-modal").filter({ has: byTest(page, "AddWidgetDialog") });
+  const dialog = page.locator(ui.dialog.root).filter({ has: byTest(page, "AddWidgetDialog") });
   await dialog.getByPlaceholder("Search a query by name").fill(queryName);
   await dialog.locator(".query-selector-result").filter({ hasText: queryName }).first().click();
   await expect(dialog.getByText("Choose Visualization")).toBeVisible();
   if (visualizationName) {
-    await dialog.locator(".form-group .ant-select").first().click();
+    await dialog.locator(`.form-group ${ui.select.root}`).first().click();
     await selectOptions(page).filter({ hasText: visualizationName }).first().click();
   }
   if (beforeAdd) {
     await beforeAdd(dialog);
   }
   const created = page.waitForResponse((r) => /\/api\/widgets$/.test(r.url()) && r.request().method() === "POST");
-  await dialog.locator(".ant-modal-footer button.ant-btn-primary").click();
+  await dialog.locator(ui.dialog.ok).click();
   const { id } = await (await created).json();
   await expect(dialog).toBeHidden();
   await expect(widgetById(page, id)).toBeVisible();
   return id;
 }
 
-export const mappingPopover = (page: Page) =>
-  page.locator('.ant-popover:not(.ant-popover-hidden) [data-test="EditParamMappingPopover"]');
+export const mappingPopover = (page: Page) => page.locator(`${ui.popover.open} [data-test="EditParamMappingPopover"]`);
 
 /** Rows of the parameter mapping table in the Add Widget / Edit Parameters dialog, as texts. */
 export async function mappingRows(page: Page): Promise<string[]> {
-  const rows = await page.locator(".parameters-mapping-list tbody tr.ant-table-row").allInnerTexts();
+  const rows = await page.locator(`.parameters-mapping-list ${ui.table.row}`).allInnerTexts();
   return rows.map((row) => row.replace(/\s+/g, " ").trim());
 }
 
@@ -534,7 +534,7 @@ export async function plotData(widget: Locator): Promise<{ x: string[]; y: numbe
 
 /** Rows of the table in a widget, as arrays of cell texts (without the empty filler cell that ends each row). */
 export async function widgetRows(widget: Locator): Promise<string[][]> {
-  return widget.locator("tbody tr.ant-table-row").evaluateAll((rows) =>
+  return widget.locator(ui.table.row).evaluateAll((rows) =>
     rows.map((row) => {
       const cells = Array.from(row.querySelectorAll("td")).map((cell) => (cell.textContent || "").trim());
       return cells[cells.length - 1] === "" ? cells.slice(0, -1) : cells;
@@ -555,21 +555,20 @@ export async function openWidgetMenu(page: Page, widget: Locator): Promise<Locat
 }
 
 /** The primary (or dangerous) button of the open confirmation dialog. */
-export const confirmButton = (page: Page) =>
-  confirmDialog(page).locator(".ant-btn-dangerous, .ant-btn-primary").first();
+export const confirmButton = (page: Page) => confirmDialog(page).locator(ui.button.primaryOrDanger).first();
 
 /** Opens the share dialog of the dashboard on the page. */
 export async function openShareDialog(page: Page) {
   await byTest(page, "OpenShareForm").click();
-  const dialog = page.locator(".ant-modal").filter({ hasText: "Share Dashboard" });
+  const dialog = page.locator(ui.dialog.root).filter({ hasText: "Share Dashboard" });
   await expect(dialog).toBeVisible();
   return {
     dialog,
     toggle: byTest(dialog, "PublicAccessEnabled"),
     address: byTest(dialog, "SecretAddress"),
-    alert: dialog.locator(".ant-alert"),
+    alert: dialog.locator(ui.alert),
     close: async () => {
-      await dialog.locator(".ant-modal-close").click();
+      await dialog.locator(ui.dialog.close).click();
       await expect(dialog).toBeHidden();
     },
   };

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, dismissToasts, getSql, retype, toast } from "../../support/ui";
@@ -23,7 +24,7 @@ interface Snippet {
 }
 
 const dialog = (page: Page) => byTest(page, "QuerySnippetDialog");
-const fields = (page: Page) => dialog(page).locator("input.ant-input");
+const fields = (page: Page) => dialog(page).locator(ui.input.text);
 const row = (page: Page, trigger: string) => page.locator("tbody tr").filter({ hasText: trigger });
 
 test.describe("Query snippets", () => {
@@ -114,7 +115,7 @@ test.describe("Query snippets", () => {
   test("a snippet is edited from the list, and the editor then inserts the new body", async ({ page, api }) => {
     await page.goto("/query_snippets");
     await row(page, trigger).locator(".table-main-title").click();
-    await expect(dialog(page).locator(".ant-modal-title")).toHaveText(trigger);
+    await expect(dialog(page).locator(ui.dialog.title)).toHaveText(trigger);
     await expect(fields(page).nth(0)).toHaveValue(trigger);
     await expect(fields(page).nth(1)).toHaveValue("Q orders by category");
     await expect(dialog(page).locator(".ace_line").first()).toContainText("select category, count(*) as n from orders");
@@ -147,10 +148,10 @@ test.describe("Query snippets", () => {
   test("a snippet is deleted after confirmation and is no longer offered in the editor", async ({ page, api }) => {
     await page.goto("/query_snippets");
     await row(page, trigger).getByRole("button", { name: "Delete" }).click();
-    const confirm = page.locator(".ant-modal-confirm");
+    const confirm = page.locator(ui.confirm.root);
     await expect(confirm).toContainText("Delete Query Snippet");
     await expect(confirm).toContainText("Are you sure you want to delete this query snippet?");
-    await confirm.locator(".ant-modal-confirm-btns .ant-btn").filter({ hasText: "Yes" }).click();
+    await confirm.locator(ui.confirm.anyButton).filter({ hasText: "Yes" }).click();
     await expect(toast(page).filter({ hasText: "Query snippet deleted successfully." })).toBeVisible();
     await expect(row(page, trigger)).toHaveCount(0);
     expect(await findSnippet(api)).toBeUndefined();

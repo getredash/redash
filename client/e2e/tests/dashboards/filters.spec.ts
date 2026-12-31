@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test } from "../../support/fixtures";
 import { byTest, pick, selectOptions } from "../../support/ui";
 import {
@@ -94,10 +95,10 @@ test.describe("Dashboard filters", () => {
 
   const categoryFilter = (scope: Locator | Page) => byTest(scope, "FilterName-category::filter");
   const channelFilter = (scope: Locator | Page) => byTest(scope, "FilterName-channel::multi-filter");
-  const selectedChannels = (scope: Locator | Page) => channelFilter(scope).locator(".ant-select-selection-item");
+  const selectedChannels = (scope: Locator | Page) => channelFilter(scope).locator(ui.select.value);
 
   async function openChannels(page: Page, scope: Locator | Page) {
-    await channelFilter(scope).locator(".ant-select-selector").click();
+    await channelFilter(scope).locator(ui.select.trigger).click();
     await expect(selectOptions(page).first()).toBeVisible();
   }
 
@@ -161,19 +162,19 @@ test.describe("Dashboard filters", () => {
     await expect.poll(() => shown(page, dashboard)).toEqual(expected("Training"));
 
     await openChannels(page, bar);
-    await expect(page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item")).toHaveText([
+    await expect(page.locator(`${ui.select.openList} ${ui.select.listItem}`)).toHaveText([
       "Clear",
       "Select All",
       "Values",
       ...CHANNELS,
     ]);
-    await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-test="SelectAllOption"]').click();
+    await page.locator(`${ui.select.openList} [data-test="SelectAllOption"]`).click();
     await page.keyboard.press("Escape");
     await expect(selectedChannels(bar)).toHaveText(CHANNELS);
     await expect.poll(() => shown(page, dashboard)).toEqual(expected("Training"));
 
     // The x of a selected value's tag removes it
-    await selectedChannels(bar).first().locator(".ant-select-selection-item-remove").click();
+    await selectedChannels(bar).first().locator(ui.select.valueRemove).click();
     await expect(selectedChannels(bar)).toHaveText(["partner", "web"]);
     await expect.poll(() => shown(page, dashboard)).toEqual(expected("Training", ["partner", "web"]));
 
@@ -185,13 +186,13 @@ test.describe("Dashboard filters", () => {
     await expect.poll(() => shown(page, dashboard)).toEqual(expected("Training", ["partner"]));
 
     await openChannels(page, bar);
-    await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-test="ClearOption"]').click();
+    await page.locator(`${ui.select.openList} [data-test="ClearOption"]`).click();
     await page.keyboard.press("Escape");
     await expect(selectedChannels(bar)).toHaveCount(0);
     await expect.poll(() => shown(page, dashboard)).toEqual(expected("Training", []));
 
     await openChannels(page, bar);
-    await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-test="SelectAllOption"]').click();
+    await page.locator(`${ui.select.openList} [data-test="SelectAllOption"]`).click();
     await page.keyboard.press("Escape");
     await expect.poll(() => shown(page, dashboard)).toEqual(expected("Training"));
   });

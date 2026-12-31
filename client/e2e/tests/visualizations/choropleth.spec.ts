@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { byTest, centerOf, createVisualizationViaApi } from "../../support/ui";
@@ -306,7 +307,7 @@ test.describe("Map (Choropleth) visualization", () => {
       await choose(page, "Choropleth.Editor.LegendPosition", `Choropleth.Editor.LegendPosition.${option}`);
       await expect.poll(() => legendCorner(pv), option).toBe(corner);
     }
-    const alignment = byTest(page, "Choropleth.Editor.LegendTextAlignment").locator(".ant-radio-button-wrapper");
+    const alignment = byTest(page, "Choropleth.Editor.LegendTextAlignment").locator(ui.radio.button);
     await expect(alignment).toHaveCount(3);
     for (const [index, className] of [
       [1, /text-center/],
@@ -354,7 +355,7 @@ test.describe("Map (Choropleth) visualization", () => {
 
     // The Bounds tab shows the four edges of the map
     await editorTab(page, "Bounds");
-    const bounds = editor(page).locator(".ant-tabs-tabpane-active .ant-input-number input");
+    const bounds = editor(page).locator(`${ui.tabs.activePane} ${ui.input.number} input`);
     await expect(bounds).toHaveCount(4);
     for (const value of await bounds.evaluateAll((inputs) =>
       inputs.map((input) => (input as HTMLInputElement).value)

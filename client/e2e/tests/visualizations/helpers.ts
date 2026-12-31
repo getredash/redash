@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { MOD } from "../../support/env";
 import { expect, type RedashApi } from "../../support/fixtures";
 import { byTest, createQueryViaApi } from "../../support/ui";
@@ -46,7 +47,7 @@ export async function savedVisualization(api: RedashApi, queryId: number, id: nu
 export const tabs = (page: Page) => byTest(page, "QueryPageVisualizationTabs");
 
 /** The pane of the visualization tab that is open on the query page. */
-export const activePane = (page: Page) => tabs(page).locator(".ant-tabs-tabpane-active");
+export const activePane = (page: Page) => tabs(page).locator(ui.tabs.activePane);
 
 /** Opens the query's editor ("source") page. */
 export async function openSourcePage(page: Page, queryId: number) {
@@ -59,16 +60,16 @@ export async function openViewPage(page: Page, queryId: number, visualizationId?
   await page.goto(`/queries/${queryId}${visualizationId ? `#${visualizationId}` : ""}`);
   await expect(tabs(page)).toBeVisible({ timeout: 30_000 });
   if (visualizationId) {
-    await expect(tabs(page).locator(".ant-tabs-tab-active")).toHaveCount(1);
+    await expect(tabs(page).locator(ui.tabs.activeTab)).toHaveCount(1);
     await expect(
-      tabs(page).locator(`.ant-tabs-tab-active [data-test="QueryPageVisualizationTab${visualizationId}"]`)
+      tabs(page).locator(`${ui.tabs.activeTab} [data-test="QueryPageVisualizationTab${visualizationId}"]`)
     ).toHaveCount(1);
   }
 }
 
 /** The tab of a visualization in the tab bar (not its copy in the overflow menu). */
 export function visualizationTab(page: Page, id: number): Locator {
-  return tabs(page).locator(`.ant-tabs-nav-list [data-test="QueryPageVisualizationTab${id}"]`);
+  return tabs(page).locator(`${ui.tabs.list} [data-test="QueryPageVisualizationTab${id}"]`);
 }
 
 /**
@@ -77,7 +78,7 @@ export function visualizationTab(page: Page, id: number): Locator {
  */
 export async function clickVisualizationTab(page: Page, id: number): Promise<"tab" | "menu"> {
   const tab = visualizationTab(page, id);
-  const active = tabs(page).locator(`.ant-tabs-tab-active [data-test="QueryPageVisualizationTab${id}"]`);
+  const active = tabs(page).locator(`${ui.tabs.activeTab} [data-test="QueryPageVisualizationTab${id}"]`);
   if ((await active.count()) > 0) {
     return "tab";
   }
@@ -89,16 +90,16 @@ export async function clickVisualizationTab(page: Page, id: number): Promise<"ta
       return;
     }
     // The part of the tab that is inside the tab bar (the bar scrolls when there are many tabs)
-    const visiblePart = await tab.evaluate((element) => {
+    const visiblePart = await tab.evaluate((element, viewport) => {
       const box = element.getBoundingClientRect();
-      const wrap = element.closest(".ant-tabs-nav-wrap")?.getBoundingClientRect();
+      const wrap = element.closest(viewport)?.getBoundingClientRect();
       if (!wrap) {
         return null;
       }
       const left = Math.max(box.left, wrap.left);
       const right = Math.min(box.right, wrap.right);
       return right - left >= 10 ? { x: (left + right) / 2, y: box.top + box.height / 2 } : null;
-    });
+    }, ui.tabs.viewport);
     if (visiblePart) {
       used = "tab";
       await page.mouse.move(visiblePart.x, visiblePart.y, { steps: 5 });
@@ -106,11 +107,8 @@ export async function clickVisualizationTab(page: Page, id: number): Promise<"ta
       await page.mouse.up();
     } else {
       const name = (await tab.innerText()).trim();
-      const more = tabs(page).locator(".ant-tabs-nav-more").first();
-      const item = page
-        .locator(".ant-tabs-dropdown:not(.ant-tabs-dropdown-hidden) .ant-tabs-dropdown-menu-item")
-        .filter({ hasText: name })
-        .first();
+      const more = tabs(page).locator(ui.tabs.more).first();
+      const item = page.locator(ui.tabs.moreItem).filter({ hasText: name }).first();
       // The menu opens when the mouse comes onto the "..." button: come from elsewhere if it was resting there
       const box = await more.boundingBox();
       await page.mouse.move((box?.x ?? 0) - 200, (box?.y ?? 0) + 150, { steps: 5 });
@@ -128,7 +126,7 @@ export async function clickVisualizationTab(page: Page, id: number): Promise<"ta
 
 export const editor = (page: Page) => byTest(page, "VisualizationEditor");
 export const preview = (page: Page) => byTest(page, "VisualizationPreview");
-export const dialog = (page: Page) => page.locator(".ant-modal").filter({ has: editor(page) });
+export const dialog = (page: Page) => page.locator(ui.dialog.root).filter({ has: editor(page) });
 
 /** Clicks "New Visualization" and chooses the type (e.g. "TABLE", "COUNTER"). */
 export async function newVisualization(page: Page, type: string, name?: string) {
@@ -156,7 +154,7 @@ export async function editVisualization(page: Page) {
 /** Switches the tab of the visualization editor ("General", "Format", ...). */
 export async function editorTab(page: Page, key: string) {
   await byTest(page, `VisualizationEditor.Tabs.${key}`).click();
-  await expect(editor(page).locator(`.ant-tabs-tab-active [data-test="VisualizationEditor.Tabs.${key}"]`)).toHaveCount(
+  await expect(editor(page).locator(`${ui.tabs.activeTab} [data-test="VisualizationEditor.Tabs.${key}"]`)).toHaveCount(
     1
   );
 }
@@ -164,7 +162,7 @@ export async function editorTab(page: Page, key: string) {
 /** Opens the Select with the given `data-test` and clicks the option with the given `data-test`. */
 export async function choose(page: Page, select: string, option: string) {
   await byTest(page, select).first().click();
-  const item = page.locator(`.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-test="${option}"]`).first();
+  const item = page.locator(`${ui.select.openList} [data-test="${option}"]`).first();
   await item.click();
   await expect(item).toBeHidden();
 }
@@ -172,7 +170,7 @@ export async function choose(page: Page, select: string, option: string) {
 /** The texts of the options of the Select with the given `data-test` (opens it and closes it again). */
 export async function optionTexts(page: Page, select: string): Promise<string[]> {
   await byTest(page, select).first().click();
-  const options = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option");
+  const options = page.locator(ui.select.openOption);
   await expect(options.first()).toBeVisible();
   const texts = (await options.allInnerTexts()).map((text) => text.trim());
   await page.keyboard.press("Escape");
@@ -208,7 +206,7 @@ export async function typeIn(page: Page, name: string, text: string) {
 /** Picks a colour in a ColorPicker by typing its hex code (without #). */
 export async function pickColor(page: Page, trigger: string, hex: string) {
   await byTest(page, trigger).click();
-  const input = page.locator('.ant-popover:not(.ant-popover-hidden) [data-test="ColorPicker"] input').first();
+  const input = page.locator(`${ui.popover.open} [data-test="ColorPicker"] input`).first();
   await typeInto(input, hex);
   await input.press("Enter");
   await expect(input).toBeHidden();
@@ -219,7 +217,7 @@ export async function saveVisualization(page: Page): Promise<SavedVisualization>
   const response = page.waitForResponse(
     (r) => /\/api\/visualizations(\/\d+)?$/.test(new URL(r.url()).pathname) && r.request().method() === "POST"
   );
-  await dialog(page).locator(".ant-modal-footer .ant-btn-primary").click();
+  await dialog(page).locator(ui.dialog.ok).click();
   const saved = (await (await response).json()) as SavedVisualization;
   await expect(editor(page)).toHaveCount(0);
   return saved;
@@ -228,7 +226,7 @@ export async function saveVisualization(page: Page): Promise<SavedVisualization>
 /** The collapsible panel of a column in the Table / Details column list. */
 export function columnPanel(page: Page, prefix: "Table" | "Details", column: string): Locator {
   return editor(page)
-    .locator(".ant-collapse-item")
+    .locator(ui.collapse.item)
     .filter({ has: byTest(page, `${prefix}.Column.${column}.Name`) });
 }
 
@@ -238,11 +236,11 @@ export function columnPanel(page: Page, prefix: "Table" | "Details", column: str
  */
 export async function toggleColumn(page: Page, prefix: "Table" | "Details", column: string) {
   const panel = columnPanel(page, prefix, column);
-  const isOpen = () => panel.evaluate((element) => element.classList.contains("ant-collapse-item-active"));
+  const isOpen = () => panel.evaluate((element, open) => element.matches(open), ui.collapse.openItem);
   const before = await isOpen();
   await expect(async () => {
     if ((await isOpen()) === before) {
-      await panel.locator(".ant-collapse-header").click({ position: { x: 120, y: 10 } });
+      await panel.locator(ui.collapse.header).click({ position: { x: 120, y: 10 } });
     }
     await expect.poll(isOpen, { timeout: 1500 }).toBe(!before);
   }).toPass({ timeout: 15_000 });
@@ -266,7 +264,7 @@ export function headers(scope: Page | Locator): Promise<string[]> {
     .evaluateAll((cells) => cells.map((cell) => (cell.textContent || "").trim()).filter((text) => text !== ""));
 }
 
-export const bodyRows = (scope: Page | Locator) => table(scope).locator("tbody tr.ant-table-row");
+export const bodyRows = (scope: Page | Locator) => table(scope).locator(ui.table.row);
 
 /** The cells of the column with the given header, on the page that is shown. */
 export async function columnCells(scope: Page | Locator, header: string): Promise<Locator> {
@@ -367,7 +365,7 @@ export async function waitUntilStill(map: Locator) {
 }
 
 /** The antd tooltip that is shown. */
-export const tooltip = (page: Page) => page.locator(".ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-inner");
+export const tooltip = (page: Page) => page.locator(ui.tooltip.openText);
 
 /** Size of an element, rounded. */
 export async function sizeOf(locator: Locator): Promise<{ width: number; height: number }> {

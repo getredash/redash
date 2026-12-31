@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { MOD } from "../../support/env";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, getSql, retype, selectOptions, setSql } from "../../support/ui";
@@ -66,7 +67,7 @@ test.describe("Adding a parameter", () => {
     await focusEndOfSql(page);
     await page.keyboard.type(" and id >= ");
     await page.locator(".query-editor-controls button").first().click();
-    await expect(dialog(page).locator(".ant-modal-title")).toHaveText("Add Parameter");
+    await expect(dialog(page).locator(ui.dialog.title)).toHaveText("Add Parameter");
     const ok = byTest(page, "SaveParameterSettings");
     await expect(ok).toBeDisabled();
     await expect(dialogHelp(page)).toHaveText("Choose a keyword for this parameter");
@@ -85,7 +86,7 @@ test.describe("Adding a parameter", () => {
 
     expect(await getSql(page)).toBe("select id, name from cities where name = '{{ city }}' and id >= {{ min_id }}");
     expect(await order(page)).toEqual(["city", "min_id"]);
-    await expect(valueInput(page, "min_id").locator(".ant-input-number")).toBeVisible();
+    await expect(valueInput(page, "min_id").locator(ui.input.number)).toBeVisible();
 
     await typeValue(page, "min_id", "0");
     await typeValue(page, "city", "Paris");
@@ -100,7 +101,7 @@ test.describe("Adding a parameter", () => {
     await focusEndOfSql(page);
     await page.keyboard.type(" where id = ");
     await page.keyboard.press(`${MOD}+p`);
-    await expect(dialog(page).locator(".ant-modal-title")).toHaveText("Add Parameter");
+    await expect(dialog(page).locator(ui.dialog.title)).toHaveText("Add Parameter");
 
     // The Keyword field has the focus, so typing goes straight into it
     await expect(dialog(page).locator("input").first()).toBeFocused();
@@ -123,7 +124,7 @@ test.describe("Adding a parameter", () => {
     await newQuery(page, "select name from cities");
     await focusEndOfSql(page);
     await page.keyboard.press(`${MOD}+p`);
-    await expect(dialog(page).locator(".ant-modal-title")).toHaveText("Add Parameter");
+    await expect(dialog(page).locator(ui.dialog.title)).toHaveText("Add Parameter");
     await expect(dialog(page).locator("input").first()).toBeFocused();
   });
 });
@@ -144,14 +145,14 @@ test.describe("Parameter settings dialog", () => {
     await openSettings(page, "city");
 
     const typeSelect = byTest(dialog(page), "ParameterTypeSelect");
-    await typeSelect.locator(".ant-select-selector").click();
+    await typeSelect.locator(ui.select.trigger).click();
     await expect(selectOptions(page).first()).toBeVisible();
     // 11 types and 2 dividers; none of them is rendered lazily
     await expect(selectOptions(page)).toHaveCount(13);
-    await expect(selectOptions(page).and(page.locator(":not(.ant-select-item-option-disabled)"))).toHaveText(TYPES);
-    await expect(selectOptions(page).and(page.locator(".ant-select-item-option-disabled"))).toHaveCount(2);
+    await expect(selectOptions(page).and(page.locator(`:not(${ui.select.disabledOption})`))).toHaveText(TYPES);
+    await expect(selectOptions(page).and(page.locator(ui.select.disabledOption))).toHaveCount(2);
 
-    const list = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
+    const list = page.locator(ui.select.openList);
     const last = selectOptions(page).last();
     await expect(last).not.toBeInViewport();
     await expect(async () => {
@@ -166,7 +167,7 @@ test.describe("Parameter settings dialog", () => {
     }).toPass();
     // The options stay attached while scrolling, so the one under the mouse can be clicked
     await last.click();
-    await expect(typeSelect.locator(".ant-select-selection-item")).toHaveText("Date and Time Range (with seconds)");
+    await expect(typeSelect.locator(ui.select.value)).toHaveText("Date and Time Range (with seconds)");
     await chooseType(page, "Text");
 
     await byTest(page, "ParameterTitleInput").click();

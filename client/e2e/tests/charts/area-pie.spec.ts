@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest } from "../../support/ui";
 import {
@@ -161,7 +162,7 @@ test.describe("Chart editor: area and pie charts", () => {
 
     const picker = await openColorPicker(page, "Chart.Series.web.Color");
     await picker.locator(".color-picker-input-swatches > *").nth(4).click();
-    await expect(picker.locator(".ant-card-head-title")).toHaveText("#9467BD");
+    await expect(picker.locator(ui.cardTitle)).toHaveText("#9467BD");
     await closeColorPicker(page);
 
     await openColorPicker(page, "Chart.Series.direct.Color");

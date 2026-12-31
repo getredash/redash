@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, selectOptions } from "../../support/ui";
 import {
@@ -56,7 +57,7 @@ test.describe("Parameter types: text, number and dropdown lists", () => {
     const id = await queryWithTextParameters(api, seed.dataSources.postgres, "select {{ num }} * 2 as dbl", ["num"]);
     await openSource(page, id);
     await setType(page, "num", "Number");
-    await expect(valueInput(page, "num").locator(".ant-input-number")).toBeVisible();
+    await expect(valueInput(page, "num").locator(ui.input.number)).toBeVisible();
 
     await typeValue(page, "num", "2.5");
     await apply(page);
@@ -83,7 +84,7 @@ test.describe("Parameter types: text, number and dropdown lists", () => {
     await openDropdown(page, "cat");
     await expect(selectOptions(page)).toHaveText(CATEGORIES);
     await selectOptions(page).filter({ hasText: "Services" }).click();
-    await expect(valueInput(page, "cat").locator(".ant-select-selection-item")).toHaveText("Services");
+    await expect(valueInput(page, "cat").locator(ui.select.value)).toHaveText("Services");
     await apply(page);
     await expectRows(page, [{ cat: "Services" }]);
 
@@ -108,11 +109,9 @@ test.describe("Parameter types: text, number and dropdown lists", () => {
     await setType(page, "qty", "Dropdown List", async () => {
       await typeDropdownValues(page, ["1", "2", "3", "4", "5"]);
       await allowMultiple(page);
-      await expect(byTest(dialog(page), "QuotationSelect").locator(".ant-select-selection-item")).toHaveText(
-        "None (default)"
-      );
+      await expect(byTest(dialog(page), "QuotationSelect").locator(ui.select.value)).toHaveText("None (default)");
       await expect(dialogHelp(page).last()).toHaveText("Placed in query as: value1,value2,value3");
-      await byTest(dialog(page), "QuotationSelect").locator(".ant-select-selector").click();
+      await byTest(dialog(page), "QuotationSelect").locator(ui.select.trigger).click();
       await expect(selectOptions(page)).toHaveText([
         "None (default)",
         "Single Quotation Mark",
@@ -127,7 +126,7 @@ test.describe("Parameter types: text, number and dropdown lists", () => {
     await apply(page);
     await expectRows(page, [{ quantities: "1,3" }]);
 
-    await tags(page, "qty").filter({ hasText: "1" }).locator(".ant-select-selection-item-remove").click();
+    await tags(page, "qty").filter({ hasText: "1" }).locator(ui.select.valueRemove).click();
     await expect(tags(page, "qty")).toHaveText(["3"]);
     await apply(page);
     await expectRows(page, [{ quantities: "3" }]);

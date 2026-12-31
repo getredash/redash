@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { MOD } from "../../support/env";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi } from "../../support/ui";
@@ -102,7 +103,7 @@ test.describe("Saving, forking and viewing a query with parameters", () => {
     await byTest(page, "QueryPageHeaderMoreButton").click();
     const [fork] = await Promise.all([
       context.waitForEvent("page"),
-      page.locator(".ant-dropdown-menu-item").filter({ hasText: "Fork" }).click(),
+      page.locator(ui.dropdown.item).filter({ hasText: "Fork" }).click(),
     ]);
     await fork.waitForURL(/\/queries\/\d+\/source/);
     const forkId = Number(fork.url().match(/\/queries\/(\d+)/)?.[1]);

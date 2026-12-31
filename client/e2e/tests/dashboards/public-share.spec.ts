@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectNotState, expectState, ui } from "../../support/components";
 import { expect, type RedashApi, test } from "../../support/fixtures";
 import { byTest, pick, retype } from "../../support/ui";
 import {
@@ -141,7 +142,7 @@ test.describe("Public dashboard sharing", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const dashboard = await makeMainDashboard(api);
     await openDashboard(page, dashboard.id);
-    await expect(byTest(page, "OpenShareForm")).not.toHaveClass(/ant-btn-primary/);
+    await expectNotState(byTest(page, "OpenShareForm"), "buttonPrimary");
 
     const dialog = await openShareDialog(page);
     await expect(dialog.dialog).toContainText("Allow public access to this dashboard with a secret address.");
@@ -156,13 +157,13 @@ test.describe("Public dashboard sharing", () => {
     const address = await dialog.address.inputValue();
     expect((await getDashboard(api, dashboard.id)).public_url).toBe(address);
 
-    await dialog.dialog.locator(".ant-input-group-addon button").click();
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toHaveText("Copied!");
+    await dialog.dialog.locator(ui.input.addonButton).click();
+    await expect(page.locator(ui.tooltip.open)).toHaveText("Copied!");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
 
     await dialog.close();
     // The share button is highlighted while the dashboard is shared
-    await expect(byTest(page, "OpenShareForm")).toHaveClass(/ant-btn-primary/);
+    await expectState(byTest(page, "OpenShareForm"), "buttonPrimary");
   });
 
   test("logged out, the public page shows the widgets and text boxes without navigation or edit controls", async ({
@@ -186,14 +187,14 @@ test.describe("Public dashboard sharing", () => {
       .poll(() => plotData(widgetById(anonPage, dashboard.bar)))
       .toEqual([{ x: CATEGORIES, y: [100671, 102848, 86294, 78980] }]);
     await expect(counterValue(widgetById(anonPage, dashboard.counter))).toHaveText("100,671");
-    await expect(widgetById(anonPage, dashboard.table).locator("tbody tr.ant-table-row")).toHaveCount(12);
+    await expect(widgetById(anonPage, dashboard.table).locator(ui.table.row)).toHaveCount(12);
     expect((await rowsOf(anonPage, dashboard.table))[0]).toBe("1/Hardware/direct/229.54/customer-013");
     const text = widgetById(anonPage, dashboard.text).locator(".markdown");
     await expect(text.locator("h3")).toHaveText("D shared text");
     await expect(text.locator("strong")).toHaveText("bold");
     await expect(anonPage).toHaveURL(/[?&]p_rows=12(&|$)/);
 
-    await expect(anonPage.locator(".desktop-navbar")).toHaveCount(0);
+    await expect(anonPage.locator(ui.navbar.root)).toHaveCount(0);
     await expect(byTest(anonPage, "WidgetDropdownButton")).toHaveCount(0);
     await expect(byTest(anonPage, "DashboardMoreButton")).toHaveCount(0);
     await expect(byTest(anonPage, "OpenShareForm")).toHaveCount(0);
@@ -209,7 +210,7 @@ test.describe("Public dashboard sharing", () => {
     await anonPage.goto(address);
     await settled(anonPage);
     const table = widgetById(anonPage, dashboard.table);
-    await expect(table.locator("tbody tr.ant-table-row")).toHaveCount(12);
+    await expect(table.locator(ui.table.row)).toHaveCount(12);
 
     const bar = publicParameters(anonPage);
     await expect.poll(() => shownParameters(bar)).toEqual([["rows", "12"]]);
@@ -217,7 +218,7 @@ test.describe("Public dashboard sharing", () => {
     await retype(anonPage, "5");
     await applyButton(bar).click();
     await settled(anonPage);
-    await expect(table.locator("tbody tr.ant-table-row")).toHaveCount(5);
+    await expect(table.locator(ui.table.row)).toHaveCount(5);
     expect((await rowsOf(anonPage, dashboard.table))[0]).toBe("1/Hardware/direct/229.54/customer-013");
     await expect(anonPage).toHaveURL(/[?&]p_rows=5(&|$)/);
     await expect(anonPage).toHaveURL(/\/public\/dashboards\//);
@@ -268,13 +269,11 @@ test.describe("Public dashboard sharing", () => {
     expect((await shown()).quantity).toBe("Software/direct/312/1,704.02");
 
     const channels = byTest(bar, "FilterName-channel::multi-filter");
-    await channels.locator(".ant-select-selector").click();
-    await anonPage
-      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-test="SelectAllOption"]')
-      .click();
+    await channels.locator(ui.select.trigger).click();
+    await anonPage.locator(`${ui.select.openList} [data-test="SelectAllOption"]`).click();
     await anonPage.keyboard.press("Escape");
-    await channels.locator(".ant-select-selection-item-remove").first().click();
-    await expect(channels.locator(".ant-select-selection-item")).toHaveText(["partner", "web"]);
+    await channels.locator(ui.select.valueRemove).first().click();
+    await expect(channels.locator(ui.select.value)).toHaveText(["partner", "web"]);
     await expect.poll(shown).toEqual({
       chart: ["partner", "web"],
       revenue: ["Software/partner/36,242.45/59", "Software/web/20,839.19/39"],
@@ -355,7 +354,7 @@ test.describe("Public dashboard sharing", () => {
 
     const menu = await openWidgetMenu(page, widgetById(page, unsafe));
     await menu.getByText("Remove from Dashboard").click();
-    await expect(confirmDialog(page).locator(".ant-modal-confirm-content")).toHaveText(
+    await expect(confirmDialog(page).locator(ui.confirm.content)).toHaveText(
       "Are you sure you want to remove this widget from the dashboard?"
     );
     await confirmButton(page).click();
@@ -410,7 +409,7 @@ test.describe("Public dashboard sharing", () => {
     expect(refused).toEqual([`/api/queries/${byCustomer.id}/results`]);
     // The other widgets are not affected
     await expect(counterValue(widgetById(anonPage, dashboard.counter))).toHaveText("100,671");
-    await expect(widgetById(anonPage, dashboard.table).locator("tbody tr.ant-table-row")).toHaveCount(12);
+    await expect(widgetById(anonPage, dashboard.table).locator(ui.table.row)).toHaveCount(12);
 
     // The owner sees the warning, and can still turn sharing off
     await page.reload();
@@ -438,7 +437,7 @@ test.describe("Public dashboard sharing", () => {
     await expect(dialog.toggle).toHaveAttribute("aria-checked", "false");
     await expect(dialog.address).toHaveCount(0);
     await dialog.close();
-    await expect(byTest(page, "OpenShareForm")).not.toHaveClass(/ant-btn-primary/);
+    await expectNotState(byTest(page, "OpenShareForm"), "buttonPrimary");
     expect((await getDashboard(api, dashboard.id)).public_url).toBeUndefined();
 
     await anonPage.goto(address);

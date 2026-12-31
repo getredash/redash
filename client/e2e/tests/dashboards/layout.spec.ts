@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test } from "../../support/fixtures";
 import { byTest, centerOf, drag } from "../../support/ui";
 import {
@@ -232,7 +233,7 @@ test.describe("Dashboard layout", () => {
       [12, 585],
     ]) {
       await applyDashboardParameter(page, "rows", rows);
-      await expect(table.locator("tbody tr.ant-table-row")).toHaveCount(rows);
+      await expect(table.locator(ui.table.row)).toHaveCount(rows);
       await expect
         .poll(async () => (await boxes(page))[layout.table].h, { message: `height with ${rows} rows` })
         .toBe(height);

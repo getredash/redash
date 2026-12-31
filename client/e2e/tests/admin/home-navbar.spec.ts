@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi } from "../../support/ui";
 import {
@@ -81,7 +82,7 @@ test.describe("Home page", () => {
 
 test.describe("Navigation bar", () => {
   test("Dashboards, Queries, Alerts and the logo open their pages", async ({ page }) => {
-    const navbar = page.locator(".desktop-navbar");
+    const navbar = page.locator(ui.navbar.root);
     await page.goto("/users/me");
     await navbar.locator('a[href="dashboards"]').click();
     await expect(page).toHaveURL(atPath("/dashboards"));
@@ -103,7 +104,7 @@ test.describe("Navigation bar", () => {
     ).toBeVisible();
     await expect(page).toHaveTitle(/Alerts/);
 
-    await navbar.locator(".desktop-navbar-logo a").click();
+    await navbar.locator(ui.navbar.logo).click();
     await expect(page).toHaveURL(/:\d+\/$/);
     await expect(page.locator(".home-favorites-list")).toBeVisible();
   });
@@ -117,11 +118,11 @@ test.describe("Navigation bar", () => {
 
     await byTest(page, "CreateButton").hover();
     await byTest(page, "CreateDashboardMenuItem").click();
-    const dialog = page.locator(".ant-modal").filter({ hasText: "New Dashboard" });
+    const dialog = page.locator(ui.dialog.root).filter({ hasText: "New Dashboard" });
     await expect(dialog.locator("input")).toBeFocused();
-    await expect(dialog.locator(".ant-modal-footer .ant-btn-primary")).toBeDisabled();
+    await expect(dialog.locator(ui.dialog.ok)).toBeDisabled();
     await page.keyboard.type("A name that is never saved");
-    await expect(dialog.locator(".ant-modal-footer .ant-btn-primary")).toBeEnabled();
+    await expect(dialog.locator(ui.dialog.ok)).toBeEnabled();
     await dialog
       .getByRole("button", { name: /Close|Cancel/ })
       .first()
@@ -173,7 +174,7 @@ test.describe("Navigation bar", () => {
     const { version } = (await api.get("/api/session")).client_config;
     await page.goto("/");
     await byTest(page, "ProfileDropdown").hover();
-    const menu = page.locator(".ant-menu-submenu-popup").filter({ hasText: "Log out" });
+    const menu = page.locator(ui.menu.submenu).filter({ hasText: "Log out" });
     await expect(menu.getByRole("menuitem")).toHaveText(["Profile", "System Status", "Log out"]);
     await expect(menu.locator(".version-info")).toContainText(`Version: ${version}`);
 
@@ -194,7 +195,7 @@ test.describe("Navigation bar", () => {
 
   test("Help opens a drawer with the help site and closes again", async ({ page }) => {
     await page.goto("/");
-    await page.locator(".desktop-navbar").getByText("Help").click();
+    await page.locator(ui.navbar.root).getByText("Help").click();
     const drawer = page.locator(".help-drawer .drawer-wrapper");
     await expect(drawer).toBeVisible();
     // The content is the external help site in a frame; only its address is checked, not that it loads
@@ -207,9 +208,9 @@ test.describe("Navigation bar", () => {
   test("a narrow window has a menu with all the navigation entries", async ({ page }) => {
     await page.setViewportSize({ width: 600, height: 900 });
     await page.goto("/queries");
-    await expect(page.locator(".desktop-navbar")).toBeHidden();
-    await page.locator(".mobile-navbar-toggle-button").click();
-    const menu = page.locator(".mobile-navbar-menu");
+    await expect(page.locator(ui.navbar.root)).toBeHidden();
+    await page.locator(ui.navbar.narrowToggle).click();
+    const menu = page.locator(ui.navbar.narrowMenu);
     await expect(menu.getByRole("menuitem")).toHaveText([
       "Dashboards",
       "Queries",

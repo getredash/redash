@@ -1,5 +1,6 @@
 import fs from "fs";
 import type { Download, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { backendUpgradeIssue } from "../../support/known-issues";
@@ -35,7 +36,7 @@ interface Row {
   even: boolean;
 }
 
-const downloadLinks = (page: Page) => page.locator(".query-control-dropdown-overlay:not(.ant-dropdown-hidden) a");
+const downloadLinks = (page: Page) => page.locator(`.query-control-dropdown-overlay${ui.dropdown.whenOpen} a`);
 
 /** Picks an entry of the "..." menu under the results and returns the file the browser downloaded. */
 async function download(page: Page, label: string): Promise<{ download: Download; content: Buffer }> {

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { ui } from "./components";
 import type { RedashApi } from "../../visual-tests/api";
 import { MOD } from "./env";
 
@@ -9,27 +10,27 @@ export function byTest(scope: Page | Locator, name: string): Locator {
 
 /** The notification (toast) that is currently shown, e.g. `await expect(toast(page)).toContainText("Saved")`. */
 export function toast(page: Page): Locator {
-  return page.locator(".ant-notification-notice, .ant-message-notice");
+  return page.locator(ui.notification.any);
 }
 
 /** Closes the open notifications so they don't cover buttons in the corner. */
 export async function dismissToasts(page: Page) {
-  await page.evaluate(() => {
-    document.querySelectorAll<HTMLElement>(".ant-notification-notice-close").forEach((button) => {
+  await page.evaluate((close) => {
+    document.querySelectorAll<HTMLElement>(close).forEach((button) => {
       button.click();
     });
-  });
-  await expect(page.locator(".ant-notification-notice")).toHaveCount(0);
+  }, ui.notification.close);
+  await expect(page.locator(ui.notification.root)).toHaveCount(0);
 }
 
 /** The options of the antd Select dropdown that is currently open. */
 export function selectOptions(page: Page): Locator {
-  return page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option");
+  return page.locator(ui.select.openOption);
 }
 
 /** Opens an antd Select and picks the option with the given text. */
 export async function pick(page: Page, select: Locator, option: string | RegExp) {
-  await select.locator(".ant-select-selector").first().click();
+  await select.locator(ui.select.trigger).first().click();
   await selectOptions(page).filter({ hasText: option }).first().click();
 }
 
@@ -165,7 +166,7 @@ export async function createVisualizationViaApi(
 
 /** Rows of the result table on the page, as arrays of cell texts. */
 export async function tableRows(scope: Page | Locator): Promise<string[][]> {
-  const rows = byTest(scope, "TableVisualization").locator("tbody tr.ant-table-row");
+  const rows = byTest(scope, "TableVisualization").locator(ui.table.row);
   return rows.evaluateAll((trs) =>
     trs.map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => (td.textContent || "").trim()))
   );

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test } from "../../support/fixtures";
 import { byTest, getSql, pick } from "../../support/ui";
@@ -77,9 +78,7 @@ test.describe("Schema browser", () => {
 
     const column = schemaColumns(page).filter({ hasText: "amount" }).first();
     await column.hover();
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toContainText(
-      "Insert column name into query text"
-    );
+    await expect(page.locator(ui.tooltip.open)).toContainText("Insert column name into query text");
     await column.click();
     await expect.poll(() => getSql(page)).toBe("select amount");
 
@@ -110,7 +109,7 @@ test.describe("Schema browser", () => {
     });
     const refresh = page.locator(".schema-control button");
     await refresh.hover();
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toContainText("Refresh Schema");
+    await expect(page.locator(ui.tooltip.open)).toContainText("Refresh Schema");
     await refresh.click();
     await expect
       .poll(() => refreshes)

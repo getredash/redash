@@ -19,12 +19,14 @@ behaviour (what is rendered, what was saved, which file was downloaded, which em
   with view-only access to PostgreSQL, and saved browser sessions for the admin and that user. Safe to rerun.
 - [`tests/`](tests) - the tests, one directory per area.
 - [`tests-exclusive/`](tests-exclusive) - tests that change a setting of the whole organization which the other
-  tests depend on (public URLs, the number format). They run one at a time after everything else has finished.
+  tests depend on (public URLs, the number format, permissions, SAML). They run one at a time after everything else has finished.
   Keep them in one file: files of a project run in parallel.
 - [`support/fixtures.ts`](support/fixtures.ts) - the `test` object the tests use: an API client (`api`), the
   seeded ids (`seed`), pages for the limited user (`viewerPage`) and for a logged-out browser (`anonPage`), the
   mail catcher (`mailbox`) and the webhook log (`webhooks`).
-- [`support/ui.ts`](support/ui.ts) - helpers for the query editor, antd selects, real-mouse drags, and for
+- [`support/components.ts`](support/components.ts) - where the parts of the component library (antd) and the
+  navigation bar are found on the page. The only file that mentions their class names.
+- [`support/ui.ts`](support/ui.ts) - helpers for the query editor, selects, real-mouse drags, and for
   creating queries and visualizations through the API.
 - [`support/known-issues.ts`](support/known-issues.ts) - bugs the suite knows about (see below).
 - [`fixtures/`](fixtures) - the demo data loaded into the PostgreSQL and MySQL test databases, and a small HTTP
@@ -109,6 +111,9 @@ tests pass on a backend without the upgrade and are expected to fail when `E2E_B
 - Do the thing under test through the UI with real input (`page.mouse` for drags, hovers and resizes); prepare
   everything else through the API (`createQueryViaApi`, `api.post(...)`), which is faster and more stable.
 - Name what you create with `uniqueName("...")` and do not assert on totals that other tests change.
+- Find dialogs, selects, menus and other library components with the names in `support/components.ts`
+  (`page.locator(ui.dialog.root)`, `expectState(option, "optionHighlighted")`), not with their class names. When a
+  component is replaced, that file changes and the tests stay as they are.
 - Assert the outcome: what the page shows and what the API says was saved. No fixed sleeps.
 - A test that changes an organization-wide setting restores it in `finally`, and goes in `tests-exclusive/` when
   the setting can make another test fail.

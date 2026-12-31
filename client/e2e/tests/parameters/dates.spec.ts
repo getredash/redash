@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { createQueryViaApi } from "../../support/ui";
 import {
@@ -65,8 +66,8 @@ test.describe("Date parameters", () => {
 
     await field(page, "d").click();
     const popup = pickerPopup(page);
-    await popup.locator(".ant-picker-month-btn").click();
-    await popup.locator(".ant-picker-cell").filter({ hasText: "Mar" }).click();
+    await popup.locator(ui.datePicker.monthButton).click();
+    await popup.locator(ui.datePicker.cell).filter({ hasText: "Mar" }).click();
     await popup.locator('td[title="2026-03-15"]').click();
     await expect(popup).toHaveCount(0);
     await expect(field(page, "d")).toHaveValue(shown(formats, "2026-03-15"));
@@ -81,13 +82,13 @@ test.describe("Date parameters", () => {
     await expectRows(page, [INITIAL_ROW]);
     await field(page, "dt").click();
     const popup = pickerPopup(page);
-    await expect(popup.locator(".ant-picker-time-panel-column")).toHaveCount(2);
-    await popup.locator(".ant-picker-month-btn").click();
-    await popup.locator(".ant-picker-cell").filter({ hasText: "Mar" }).click();
+    await expect(popup.locator(ui.datePicker.timeColumn)).toHaveCount(2);
+    await popup.locator(ui.datePicker.monthButton).click();
+    await popup.locator(ui.datePicker.cell).filter({ hasText: "Mar" }).click();
     await popup.locator('td[title="2026-03-20"]').click();
     await pickTime(page, 0, "14");
     await pickTime(page, 1, "30");
-    await popup.locator(".ant-picker-ok button").click();
+    await popup.locator(ui.datePicker.ok).click();
     await expect(popup).toHaveCount(0);
     await expect(field(page, "dt")).toHaveValue(shown(formats, "2026-03-20 14:30"));
 
@@ -111,8 +112,8 @@ test.describe("Date parameters", () => {
     await openSource(page, queryId);
     await field(page, "d").click();
     const popup = pickerPopup(page);
-    await expect(popup.locator(".ant-picker-header-view")).toHaveText("Jan2026");
-    await expect(popup.locator(".ant-picker-cell-selected")).toHaveAttribute("title", "2026-01-10");
+    await expect(popup.locator(ui.datePicker.header)).toHaveText("Jan2026");
+    await expect(popup.locator(ui.datePicker.selectedDay)).toHaveAttribute("title", "2026-01-10");
 
     // Once the opening animation is over: a 7-column month below the field, fully inside the window
     const fieldBox = await field(page, "d").boundingBox();
@@ -134,22 +135,22 @@ test.describe("Date parameters", () => {
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
     }).toPass();
-    await expect(popup.locator(".ant-picker-content thead th")).toHaveCount(7);
+    await expect(popup.locator(ui.datePicker.weekday)).toHaveCount(7);
 
-    await popup.locator(".ant-picker-header-prev-btn").click();
-    await expect(popup.locator(".ant-picker-header-view")).toHaveText("Dec2025");
-    await popup.locator(".ant-picker-header-next-btn").click();
-    await popup.locator(".ant-picker-header-next-btn").click();
-    await expect(popup.locator(".ant-picker-header-view")).toHaveText("Feb2026");
+    await popup.locator(ui.datePicker.previousMonth).click();
+    await expect(popup.locator(ui.datePicker.header)).toHaveText("Dec2025");
+    await popup.locator(ui.datePicker.nextMonth).click();
+    await popup.locator(ui.datePicker.nextMonth).click();
+    await expect(popup.locator(ui.datePicker.header)).toHaveText("Feb2026");
 
-    await popup.locator(".ant-picker-month-btn").click();
-    await expect(popup.locator(".ant-picker-month-panel .ant-picker-cell")).toHaveCount(12);
-    await popup.locator(".ant-picker-cell").filter({ hasText: "Mar" }).click();
-    await expect(popup.locator(".ant-picker-header-view")).toHaveText("Mar2026");
+    await popup.locator(ui.datePicker.monthButton).click();
+    await expect(popup.locator(ui.datePicker.monthCell)).toHaveCount(12);
+    await popup.locator(ui.datePicker.cell).filter({ hasText: "Mar" }).click();
+    await expect(popup.locator(ui.datePicker.header)).toHaveText("Mar2026");
 
     // The day under the mouse is highlighted; today's ring and the selection are separate states
     const day = popup.locator('td[title="2026-03-15"]');
-    const inner = day.locator(".ant-picker-cell-inner");
+    const inner = day.locator(ui.datePicker.cellInner);
     const before = await inner.evaluate((element) => getComputedStyle(element).backgroundColor);
     await day.hover();
     await expect.poll(() => inner.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(before);
@@ -157,7 +158,7 @@ test.describe("Date parameters", () => {
     await expect(popup).toHaveCount(0);
 
     await field(page, "d").click();
-    await expect(pickerPopup(page).locator(".ant-picker-cell-selected")).toHaveAttribute("title", "2026-03-15");
+    await expect(pickerPopup(page).locator(ui.datePicker.selectedDay)).toHaveAttribute("title", "2026-03-15");
   });
 
   test("a typed date is accepted with Enter; an impossible date is rejected and nothing becomes pending", async ({
@@ -221,12 +222,12 @@ test.describe("Date parameters", () => {
 
     // Without seconds: two columns, the current value is selected in both
     await field(page, "dt").click();
-    const columns = popup.locator(".ant-picker-time-panel-column");
+    const columns = popup.locator(ui.datePicker.timeColumn);
     await expect(columns).toHaveCount(2);
     await expect(columns.nth(0).locator("li")).toHaveCount(24);
     await expect(columns.nth(1).locator("li")).toHaveCount(60);
-    await expect(columns.nth(0).locator(".ant-picker-time-panel-cell-selected")).toHaveText("08");
-    await expect(columns.nth(1).locator(".ant-picker-time-panel-cell-selected")).toHaveText("00");
+    await expect(columns.nth(0).locator(ui.datePicker.selectedTime)).toHaveText("08");
+    await expect(columns.nth(1).locator(ui.datePicker.selectedTime)).toHaveText("00");
     const widthWithoutSeconds = await settledWidth();
 
     // The columns scroll with the wheel and a value far down can be clicked
@@ -240,9 +241,9 @@ test.describe("Date parameters", () => {
       await expect(columns.nth(1).locator("li").last()).toBeInViewport({ timeout: 1000 });
     }).toPass();
     await columns.nth(1).locator("li").last().click();
-    await expect(columns.nth(1).locator(".ant-picker-time-panel-cell-selected")).toHaveText("59");
+    await expect(columns.nth(1).locator(ui.datePicker.selectedTime)).toHaveText("59");
     await pickTime(page, 0, "17");
-    await popup.locator(".ant-picker-ok button").click();
+    await popup.locator(ui.datePicker.ok).click();
     await expect(popup).toHaveCount(0);
     await expect(field(page, "dt")).toHaveValue(shown(formats, "2026-01-10 17:59"));
 
@@ -254,7 +255,7 @@ test.describe("Date parameters", () => {
     expect(widthWithSeconds).toBeGreaterThan(widthWithoutSeconds + 40);
 
     // "Now" takes the current date and time
-    await popup.locator(".ant-picker-now-btn").click();
+    await popup.locator(ui.datePicker.now).click();
     await expect(popup).toHaveCount(0);
     await expect(field(page, "dts")).toHaveValue(shown(formats, "2026-10-14 10:30:15"));
 

@@ -1,4 +1,5 @@
 import type { Locator } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { createQueryViaApi } from "../../support/ui";
@@ -64,10 +65,10 @@ async function ordersBetween(api: RedashApi, dataSourceId: number, start: string
 
 /** Presses the "previous month" arrow of the range calendar until its left month is the given one. */
 async function showMonth(popup: Locator, header: string) {
-  const left = popup.locator(".ant-picker-header-view").first();
+  const left = popup.locator(ui.datePicker.header).first();
   for (let clicks = 0; clicks < 12 && (await left.innerText()).replace(/\s+/g, "") !== header; clicks += 1) {
     const before = await left.innerText();
-    await popup.locator(".ant-picker-header-prev-btn").first().click();
+    await popup.locator(ui.datePicker.previousMonth).first().click();
     await expect(left).not.toHaveText(before);
   }
   await expect(left).toHaveText(header);
@@ -90,14 +91,14 @@ test.describe("Date range parameters", () => {
 
     await field(page, "r").first().click();
     const popup = pickerPopup(page);
-    await expect(popup.locator(".ant-picker-header-view").first()).toHaveText("Jun2026");
+    await expect(popup.locator(ui.datePicker.header).first()).toHaveText("Jun2026");
     await showMonth(popup, "Mar2026");
     await popup.locator('td[title="2026-03-01"]').first().click();
     // For the end the calendar jumps back to the month of the current end date
     await expect(field(page, "r").nth(1)).toBeFocused();
     await showMonth(popup, "Mar2026");
     await popup.locator('td[title="2026-03-12"]').first().hover();
-    await expect(popup.locator(".ant-picker-cell-in-view.ant-picker-cell-range-hover")).toHaveCount(10);
+    await expect(popup.locator(ui.datePicker.dayInHoveredRange)).toHaveCount(10);
     await popup.locator('td[title="2026-03-15"]').first().click();
     await expect(popup).toHaveCount(0);
     await expect(field(page, "r").nth(0)).toHaveValue(shown(formats, "2026-03-01"));
@@ -136,20 +137,20 @@ test.describe("Date range parameters", () => {
     await expectRows(page, [expect.objectContaining({ r: `[${INITIAL.r.start} ${INITIAL.r.end}]` })]);
     await field(page, "trs").first().click();
     const popup = pickerPopup(page);
-    await expect(popup.locator(".ant-picker-time-panel-column")).toHaveCount(3);
+    await expect(popup.locator(ui.datePicker.timeColumn)).toHaveCount(3);
 
     await popup.locator('td[title="2026-06-12"]').first().click();
     await pickTime(page, 0, "01");
     await pickTime(page, 1, "02");
     await pickTime(page, 2, "03");
-    await popup.locator(".ant-picker-ok button").click();
+    await popup.locator(ui.datePicker.ok).click();
     // OK on the start moves on to the end
     await expect(field(page, "trs").nth(1)).toBeFocused();
     await popup.locator('td[title="2026-06-13"]').first().click();
     await pickTime(page, 0, "01");
     await pickTime(page, 1, "02");
     await pickTime(page, 2, "13");
-    await popup.locator(".ant-picker-ok button").click();
+    await popup.locator(ui.datePicker.ok).click();
     await expect(popup).toHaveCount(0);
     await expect(field(page, "trs").nth(0)).toHaveValue(shown(formats, "2026-06-12 01:02:03"));
     await expect(field(page, "trs").nth(1)).toHaveValue(shown(formats, "2026-06-13 01:02:13"));
@@ -167,8 +168,8 @@ test.describe("Date range parameters", () => {
     await openSource(page, queryId);
     await field(page, "r").first().click();
     const popup = pickerPopup(page);
-    await expect(popup.locator(".ant-picker-date-panel")).toHaveCount(2);
-    await expect(popup.locator(".ant-picker-header-view")).toHaveText(["Jun2026", "Jul2026"]);
+    await expect(popup.locator(ui.datePicker.dayPanel)).toHaveCount(2);
+    await expect(popup.locator(ui.datePicker.header)).toHaveText(["Jun2026", "Jul2026"]);
 
     const viewport = page.viewportSize();
     const fieldBox = await field(page, "r").first().boundingBox();
@@ -189,15 +190,9 @@ test.describe("Date range parameters", () => {
     }).toPass();
 
     // The saved range 2-9 June: both ends marked and the six days between highlighted
-    await expect(popup.locator(".ant-picker-cell-in-view.ant-picker-cell-range-start")).toHaveAttribute(
-      "title",
-      "2026-06-02"
-    );
-    await expect(popup.locator(".ant-picker-cell-in-view.ant-picker-cell-range-end")).toHaveAttribute(
-      "title",
-      "2026-06-09"
-    );
-    await expect(popup.locator(".ant-picker-cell-in-view.ant-picker-cell-in-range")).toHaveCount(6);
+    await expect(popup.locator(ui.datePicker.rangeStart)).toHaveAttribute("title", "2026-06-02");
+    await expect(popup.locator(ui.datePicker.rangeEnd)).toHaveAttribute("title", "2026-06-09");
+    await expect(popup.locator(ui.datePicker.dayInRange)).toHaveCount(6);
 
     // After the first click, the days up to the mouse are previewed as the new range
     await popup.locator('td[title="2026-07-06"]').first().click();
@@ -205,7 +200,7 @@ test.describe("Date range parameters", () => {
     await expect
       .poll(() =>
         popup
-          .locator(".ant-picker-cell-in-view.ant-picker-cell-range-hover")
+          .locator(ui.datePicker.dayInHoveredRange)
           .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("title")))
       )
       .toEqual(["2026-07-07", "2026-07-08", "2026-07-09"]);
@@ -265,7 +260,7 @@ test.describe("Dynamic date range values", () => {
       "Yesterday Oct 13",
       "This week Oct 11 - Oct 17",
     ]);
-    await expect(timeMenu.locator("li.ant-dropdown-menu-item")).toHaveCount(17);
+    await expect(timeMenu.locator(ui.dropdown.item)).toHaveCount(17);
   });
 
   test("a dynamic range is evaluated when the query runs, saved by name and evaluated again later", async ({

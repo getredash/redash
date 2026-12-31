@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { byTest, createQueryViaApi } from "../../support/ui";
@@ -25,7 +26,7 @@ test.describe("Client-side routing", () => {
   });
 
   test("Back and Forward walk through the visited pages, each with its content", async ({ page }) => {
-    const navbar = page.locator(".desktop-navbar");
+    const navbar = page.locator(ui.navbar.root);
     const content = {
       dashboards: page.getByPlaceholder("Search Dashboards..."),
       queries: page.getByPlaceholder("Search Queries..."),
@@ -113,7 +114,7 @@ test.describe("Unknown URLs", () => {
     for (const url of ["/this/page/does/not/exist", "/api/nope"]) {
       await page.goto(url);
       await expect(byTest(page, "ErrorMessage"), url).toContainText(NOT_FOUND);
-      await expect(page.locator(".desktop-navbar"), url).toHaveCount(0);
+      await expect(page.locator(ui.navbar.root), url).toHaveCount(0);
     }
   });
 
@@ -128,10 +129,10 @@ test.describe("Unknown URLs", () => {
     ]) {
       await page.goto(url);
       await expect(byTest(page, "ErrorMessage"), url).toContainText(NOT_FOUND);
-      await expect(page.locator(".desktop-navbar"), url).toBeVisible();
+      await expect(page.locator(ui.navbar.root), url).toBeVisible();
     }
     // The navigation still works from there
-    await page.locator('.desktop-navbar a[href="queries"]').click();
+    await page.locator(`${ui.navbar.root} a[href="queries"]`).click();
     await expect(page).toHaveURL(atPath("/queries"));
     await expect(page.getByPlaceholder("Search Queries...")).toBeVisible();
   });

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectState, ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, centerOf, createVisualizationViaApi } from "../../support/ui";
 import {
@@ -53,8 +54,8 @@ const COLUMNS = [
   "img",
 ];
 
-const pager = (scope: Page | Locator) => scope.locator(".table-visualization-container .ant-pagination");
-const activePage = (page: Page) => pager(page).locator(".ant-pagination-item-active");
+const pager = (scope: Page | Locator) => scope.locator(`.table-visualization-container ${ui.pagination.root}`);
+const activePage = (page: Page) => pager(page).locator(ui.pagination.activePage);
 
 test.describe("Table visualization", () => {
   let queryId: number;
@@ -179,7 +180,7 @@ test.describe("Table visualization", () => {
     await typeIn(page, "Table.Column.category.Title", "Product line");
     await expect.poll(() => headers(preview(page))).toContain("Product line");
     await columnPanel(page, "Table", "category")
-      .locator(".ant-radio-button-wrapper")
+      .locator(ui.radio.button)
       .filter({ has: byTest(page, "TextAlignmentSelect.Center") })
       .click();
     await expect
@@ -197,7 +198,7 @@ test.describe("Table visualization", () => {
 
     await toggleColumn(page, "Table", "amount");
     await columnPanel(page, "Table", "amount")
-      .locator(".ant-radio-button-wrapper")
+      .locator(ui.radio.button)
       .filter({ has: byTest(page, "TextAlignmentSelect.Left") })
       .click();
     await expect((await columnCells(preview(page), "amount")).first()).toHaveCSS("text-align", "left");
@@ -408,7 +409,7 @@ test.describe("Table visualization", () => {
     await editorTab(page, "Grid");
     await choose(page, "Table.ItemsPerPage", "Table.ItemsPerPage.10");
     await expect(bodyRows(preview(page))).toHaveCount(10);
-    await expect(pager(preview(page)).locator(".ant-pagination-item").last()).toHaveText("12");
+    await expect(pager(preview(page)).locator(ui.pagination.page).last()).toHaveText("12");
 
     const saved = await saveVisualization(page);
     expect((await savedVisualization(api, queryId, saved.id)).options.itemsPerPage).toBe(10);
@@ -420,13 +421,13 @@ test.describe("Table visualization", () => {
     await saveVisualization(page);
     expect((await savedVisualization(api, queryId, saved.id)).options.itemsPerPage).toBe(25);
     await expect(bodyRows(page)).toHaveCount(25);
-    await expect(pager(page).locator(".ant-pagination-item").last()).toHaveText("5");
+    await expect(pager(page).locator(ui.pagination.page).last()).toHaveText("5");
   });
 
   test("the search box appears for columns marked Use for search and filters the rows", async ({ page, api }) => {
     await openSourcePage(page, queryId);
     await newVisualization(page, "TABLE", "Searchable");
-    const search = (scope: Page | ReturnType<typeof preview>) => table(scope).locator(".ant-input-search input");
+    const search = (scope: Page | ReturnType<typeof preview>) => table(scope).locator(ui.input.search);
     await expect(bodyRows(preview(page))).toHaveCount(25);
     await expect(search(preview(page))).toHaveCount(0);
 
@@ -456,13 +457,13 @@ test.describe("Table visualization", () => {
     expect(matching).toHaveLength(18);
     await expect(bodyRows(page)).toHaveCount(10);
     await expect.poll(() => columnTexts(page, "id")).toEqual(matching.slice(0, 10).map((row) => String(row.id)));
-    await expect(pager(page).locator(".ant-pagination-item")).toHaveText(["1", "2"]);
-    await pager(page).locator(".ant-pagination-item-2").click();
+    await expect(pager(page).locator(ui.pagination.page)).toHaveText(["1", "2"]);
+    await pager(page).locator(ui.pagination.pageNumber(2)).click();
     await expect.poll(() => columnTexts(page, "id")).toEqual(matching.slice(10).map((row) => String(row.id)));
 
     // A column that is not searchable does not match
     await search(page).fill("");
-    await expect(pager(page).locator(".ant-pagination-item").last()).toHaveText("12");
+    await expect(pager(page).locator(ui.pagination.page).last()).toHaveText("12");
     await search(page).click();
     await page.keyboard.type("partner", { delay: 40 });
     await expect(bodyRows(page)).toHaveCount(0);
@@ -535,23 +536,23 @@ test.describe("Table visualization", () => {
       const idsOfPage = (number: number) => rows.slice((number - 1) * 10, number * 10).map((row) => String(row.id));
       await expect(activePage(page)).toHaveText("1");
 
-      await pager(page).locator(".ant-pagination-item-3").click();
+      await pager(page).locator(ui.pagination.pageNumber(3)).click();
       await expect(activePage(page)).toHaveText("3");
       await expect.poll(() => columnTexts(page, "id")).toEqual(idsOfPage(3));
 
-      await pager(page).locator(".ant-pagination-next").click();
+      await pager(page).locator(ui.pagination.next).click();
       await expect(activePage(page)).toHaveText("4");
       await expect.poll(() => columnTexts(page, "id")).toEqual(idsOfPage(4));
 
-      await pager(page).locator(".ant-pagination-prev").click();
+      await pager(page).locator(ui.pagination.previous).click();
       await expect(activePage(page)).toHaveText("3");
       await expect.poll(() => columnTexts(page, "id")).toEqual(idsOfPage(3));
 
-      await pager(page).locator(".ant-pagination-item").last().click();
+      await pager(page).locator(ui.pagination.page).last().click();
       await expect(activePage(page)).toHaveText("12");
       await expect.poll(() => columnTexts(page, "id")).toEqual(idsOfPage(12));
       await expect(bodyRows(page)).toHaveCount(10);
-      await expect(pager(page).locator(".ant-pagination-next")).toHaveClass(/ant-pagination-disabled/);
+      await expectState(pager(page).locator(ui.pagination.next), "pagerDisabled");
     });
   });
 

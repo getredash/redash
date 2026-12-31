@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, mailbox, test, uniqueName } from "../../support/fixtures";
 import { byTest, dismissToasts, retype, selectOptions, toast } from "../../support/ui";
 import {
@@ -68,12 +69,12 @@ test.describe("Account page of the logged-in user", () => {
     const page = await loginAs(browser, guard, baseURL, user);
 
     await byTest(page, "ProfileDropdown").hover();
-    await page.locator(".ant-menu-submenu-popup").getByText("Profile").click();
+    await page.locator(ui.menu.submenu).getByText("Profile").click();
     await expect(page).toHaveURL(/\/users\/me$/);
     await expect(page.locator(".profile__h3")).toHaveText(user.name);
     // Own groups are shown, not editable; and nobody can disable themselves
     await expect(byTest(page, "Groups")).toHaveText("default");
-    await expect(profile(page).locator(".ant-select")).toHaveCount(0);
+    await expect(profile(page).locator(ui.select.root)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Disable User|Enable User/ })).toHaveCount(0);
 
     const renamed = `${user.name} renamed`;
@@ -105,8 +106,8 @@ test.describe("Account page of the logged-in user", () => {
     const newPassword = "e2e-throwaway-2";
     const page = await loginAs(browser, guard, baseURL, user);
     await page.goto("/users/me");
-    const modal = page.locator(".ant-modal").filter({ hasText: "Change Password" });
-    const ok = modal.locator(".ant-modal-footer .ant-btn-primary");
+    const modal = page.locator(ui.dialog.root).filter({ hasText: "Change Password" });
+    const ok = modal.locator(ui.dialog.ok);
 
     await byTest(page, "ChangePassword").click();
     await expect(byTest(page, "CurrentPassword")).toBeFocused();
@@ -239,12 +240,12 @@ test.describe("An admin on another user's profile", () => {
     const groupIds = async (): Promise<number[]> =>
       [...(await api.get(`/api/users/${user.id}`)).groups].sort((a: number, b: number) => a - b);
     const [defaultGroupId] = await groupIds();
-    const select = profile(page).locator(".ant-select");
-    const chosen = select.locator(".ant-select-selection-item");
+    const select = profile(page).locator(ui.select.root);
+    const chosen = select.locator(ui.select.value);
 
     await page.goto(`/users/${user.id}`);
     await expect(chosen).toHaveText(["default"]);
-    await select.locator(".ant-select-selector").click();
+    await select.locator(ui.select.trigger).click();
     await selectOptions(page).filter({ hasText: group.name }).click();
     await page.keyboard.press("Escape");
     await saveButton(page).click();
@@ -252,13 +253,13 @@ test.describe("An admin on another user's profile", () => {
     expect(await groupIds()).toEqual([defaultGroupId, group.id].sort((a, b) => a - b));
     await dismissToasts(page);
 
-    await chosen.filter({ hasText: group.name }).locator(".ant-select-selection-item-remove").click();
+    await chosen.filter({ hasText: group.name }).locator(ui.select.valueRemove).click();
     await saveButton(page).click();
     await expect(toast(page)).toContainText("Saved.");
     expect(await groupIds()).toEqual([defaultGroupId]);
     await dismissToasts(page);
 
-    await chosen.locator(".ant-select-selection-item-remove").click();
+    await chosen.locator(ui.select.valueRemove).click();
     await expect(chosen).toHaveCount(0);
     await saveButton(page).click();
     await expect(profile(page).getByText("This field is required.")).toBeVisible();

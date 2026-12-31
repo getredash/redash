@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { createQueryViaApi } from "../../support/ui";
 import { openSource, parameter, valueInput } from "./helpers";
@@ -24,10 +25,8 @@ test.describe("Query based dropdown list without values", () => {
     });
     await openSource(page, id);
 
-    const select = valueInput(page, "test_parameter").locator(".ant-select:not(.ant-select-disabled)");
-    await select.locator(".ant-select-selector").click();
-    await expect(
-      page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-empty")
-    ).toHaveText("No options available");
+    const select = valueInput(page, "test_parameter").locator(ui.select.enabled);
+    await select.locator(ui.select.trigger).click();
+    await expect(page.locator(`${ui.select.openList} ${ui.select.emptyList}`)).toHaveText("No options available");
   });
 });

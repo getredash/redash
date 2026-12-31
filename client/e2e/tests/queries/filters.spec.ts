@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, pick, selectOptions } from "../../support/ui";
 import { resultRows } from "./helpers";
@@ -34,11 +35,11 @@ test.describe("Query filters", () => {
     });
     await page.goto(`/queries/${id}`);
     const filter = byTest(page, "FilterName-stage1::filter");
-    await expect(filter.locator(".ant-select-selection-item")).toHaveText("a");
+    await expect(filter.locator(ui.select.value)).toHaveText("a");
     await expect.poll(() => firstColumn(page)).toEqual(["a", "a", "a", "a"]);
 
     await pick(page, filter, /^b$/);
-    await expect(filter.locator(".ant-select-selection-item")).toHaveText("b");
+    await expect(filter.locator(ui.select.value)).toHaveText("b");
     await expect.poll(() => firstColumn(page)).toEqual(["b", "b", "b"]);
   });
 
@@ -54,19 +55,18 @@ test.describe("Query filters", () => {
     });
     await page.goto(`/queries/${id}`);
     const filter = byTest(page, "FilterName-stage1::multi-filter");
-    const selected = filter.locator(".ant-select-selection-item-content");
+    const selected = filter.locator(ui.select.valueText);
     const ALL = ["a", "a", "a", "a", "b", "b", "b", "c", "c", "c", "c"];
 
     async function openDropdown() {
-      await filter.locator(".ant-select-selector").click();
+      await filter.locator(ui.select.trigger).click();
       await expect(selectOptions(page).first()).toBeVisible();
     }
     async function closeDropdown() {
       await page.keyboard.press("Escape");
       await expect(selectOptions(page)).toHaveCount(0);
     }
-    const dropdownItem = (name: string) =>
-      page.locator(`.ant-select-dropdown:not(.ant-select-dropdown-hidden) [data-test="${name}"]`);
+    const dropdownItem = (name: string) => page.locator(`${ui.select.openList} [data-test="${name}"]`);
 
     // Every value is selected at first
     await expect(selected).toHaveText(["a", "b", "c"]);

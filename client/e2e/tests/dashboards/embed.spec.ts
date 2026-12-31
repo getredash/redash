@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { HTTP_FIXTURE_URL } from "../../support/env";
 import { expect, test } from "../../support/fixtures";
 import { byTest, retype } from "../../support/ui";
@@ -10,10 +11,10 @@ const embed = (page: Page) => byTest(page, "VisualizationEmbed");
 /** Query page > the visualization's tab > "..." under it > Embed Elsewhere. */
 async function openEmbedDialog(page: Page, queryId: number, visualization: string) {
   await page.goto(`/queries/${queryId}`);
-  await byTest(page, "QueryPageVisualizationTabs").locator(".ant-tabs-tab").filter({ hasText: visualization }).click();
+  await byTest(page, "QueryPageVisualizationTabs").locator(ui.tabs.tab).filter({ hasText: visualization }).click();
   await byTest(page, "QueryControlDropdownButton").click();
   await byTest(page, "ShowEmbedDialogButton").click();
-  await expect(embedDialog(page).locator(".ant-modal-title")).toHaveText("Embed Query");
+  await expect(embedDialog(page).locator(ui.dialog.title)).toHaveText("Embed Query");
   return embedDialog(page);
 }
 
@@ -40,7 +41,7 @@ test.describe("Embedding a visualization", () => {
     await expect(dialog.locator("h5")).toHaveText(["Public URL", "IFrame Embed"]);
     await expect(dialog.locator("code")).toHaveText([url, `<iframe src="${url}" width="720" height="391"></iframe>`]);
 
-    await dialog.locator(".ant-modal-footer button").click();
+    await dialog.locator(ui.dialog.anyButton).click();
     await expect(dialog).toBeHidden();
   });
 
@@ -53,7 +54,7 @@ test.describe("Embedding a visualization", () => {
     const dialog = await openEmbedDialog(page, byCategory.id, VIZ.bar);
     const url = embedUrl(baseURL, byCategory, byCategory.viz.bar);
     const snippet = dialog.locator("code").nth(1);
-    const checkbox = dialog.locator(".ant-checkbox-input");
+    const checkbox = dialog.locator(ui.input.checkbox);
     const [width, height] = [dialog.locator(".size-input input").nth(0), dialog.locator(".size-input input").nth(1)];
     await expect(checkbox).not.toBeChecked();
     await expect(width).toBeDisabled();
@@ -88,7 +89,7 @@ test.describe("Embedding a visualization", () => {
     // copy again until our text is what is on it
     const copyAndRead = async (button: number) => {
       await copyButtons.nth(button).click();
-      await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toHaveText("Copied!");
+      await expect(page.locator(ui.tooltip.open)).toHaveText("Copied!");
       return page.evaluate(() => navigator.clipboard.readText());
     };
     await expect(async () => expect(await copyAndRead(0)).toBe(url)).toPass();
@@ -117,7 +118,7 @@ test.describe("Embedding a visualization", () => {
     ]);
     await expect(embed(anonPage).getByRole("link", { name: "Open in Redash" })).toBeVisible();
     await expect(embed(anonPage).getByRole("button", { name: /Download Dataset/ })).toBeVisible();
-    await expect(anonPage.locator(".desktop-navbar")).toHaveCount(0);
+    await expect(anonPage.locator(ui.navbar.root)).toHaveCount(0);
     await expect(anonPage).toHaveURL(/\/embed\/query\//);
     expect(failed, "failed requests of the logged-out embed page").toEqual([]);
   });

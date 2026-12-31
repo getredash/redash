@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { MOD } from "../../support/env";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
@@ -102,7 +103,7 @@ test.describe("Applying parameter changes", () => {
 
     // The button tells its keyboard shortcut
     await applyButton(page).locator("button").hover();
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toHaveText(/^(⌘|Cmd|Ctrl) \+ Enter$/);
+    await expect(page.locator(ui.tooltip.open)).toHaveText(/^(⌘|Cmd|Ctrl) \+ Enter$/);
 
     // A value typed back to what is applied is no longer pending
     await typeValue(page, "txt", "alpha");
@@ -161,7 +162,7 @@ test.describe("Applying parameter changes", () => {
   test("pending text, number, date and date range fields turn yellow until they are applied", async ({ page }) => {
     const formats = await openSource(page, queryId);
     await expectRows(page, [INITIAL_ROW]);
-    const controls = { txt: ".ant-input", num: ".ant-input-number", d: ".ant-picker", r: ".ant-picker" };
+    const controls = { txt: ui.input.box, num: ui.input.number, d: ui.datePicker.root, r: ui.datePicker.root };
     for (const [name, control] of Object.entries(controls)) {
       expect(await background(page, name, control), `${name} before a change`).not.toBe(PENDING_COLOUR);
     }
@@ -191,7 +192,7 @@ test.describe("Applying parameter changes", () => {
     // The change is known to the page (flag and badge); only the colour is missing
     await expect(valueInput(page, "cat")).toHaveAttribute("data-dirty", "true");
     await expectPending(page, 1);
-    await expect.poll(() => background(page, "cat", ".ant-select-selector"), { timeout: 3000 }).toBe(PENDING_COLOUR);
+    await expect.poll(() => background(page, "cat", ui.select.trigger), { timeout: 3000 }).toBe(PENDING_COLOUR);
   });
 
   test("a pending multi-value dropdown parameter turns yellow like the other fields", async ({ page }) => {
@@ -201,7 +202,7 @@ test.describe("Applying parameter changes", () => {
     await choose(page, "cats", "Services");
     await expect(valueInput(page, "cats")).toHaveAttribute("data-dirty", "true");
     await expectPending(page, 1);
-    await expect.poll(() => background(page, "cats", ".ant-select-selector"), { timeout: 3000 }).toBe(PENDING_COLOUR);
+    await expect.poll(() => background(page, "cats", ui.select.trigger), { timeout: 3000 }).toBe(PENDING_COLOUR);
   });
 });
 
@@ -266,7 +267,7 @@ test.describe("Parameter values in the URL", () => {
     const formats = await openSource(page, queryId, search);
     await expect(field(page, "txt")).toHaveValue("from url");
     await expect(field(page, "num")).toHaveValue("7");
-    await expect(valueInput(page, "cat").locator(".ant-select-selection-item")).toHaveText("Software");
+    await expect(valueInput(page, "cat").locator(ui.select.value)).toHaveText("Software");
     await expect(tags(page, "cats")).toHaveText(["Software", "Training"]);
     await expect(field(page, "d")).toHaveValue(shown(formats, "2026-07-04"));
     await expect(field(page, "r").nth(0)).toHaveValue(shown(formats, "2026-05-01"));
@@ -311,7 +312,7 @@ test.describe("Parameter values in the URL", () => {
     await expect(field(page, "txt")).toHaveValue("x");
     await expect(field(page, "num")).toHaveValue("");
     await expect(field(page, "d")).toHaveValue("");
-    await expect(valueInput(page, "cat").locator(".ant-select-selection-item")).toHaveText("Hardware");
+    await expect(valueInput(page, "cat").locator(ui.select.value)).toHaveText("Hardware");
     await expect(runError(page)).toContainText("missing values for num, d parameters");
   });
 });

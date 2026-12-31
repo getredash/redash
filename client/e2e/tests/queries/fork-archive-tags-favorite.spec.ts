@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, getSql, selectOptions } from "../../support/ui";
@@ -72,20 +73,18 @@ test.describe("Fork and archive", () => {
     await openQuerySource(page, archived.id);
 
     await headerMenu(page, "Archive");
-    const confirm = page.locator(".ant-modal-confirm");
+    const confirm = page.locator(ui.confirm.root);
     await expect(confirm).toContainText("Archive Query");
     await expect(confirm).toContainText("Are you sure you want to archive this query?");
-    await confirm.locator(".ant-modal-confirm-btns .ant-btn").filter({ hasText: "Archive" }).click();
+    await confirm.locator(ui.confirm.anyButton).filter({ hasText: "Archive" }).click();
 
     await expect(page.locator(".query-tags .label-tag-archived")).toHaveText("Archived");
     await expect.poll(async () => (await api.get(`/api/queries/${archived.id}`)).is_archived).toBe(true);
     expect((await api.get(`/api/queries/${kept.id}`)).is_archived).toBe(false);
     // An archived query cannot be archived again
     await byTest(page, "QueryPageHeaderMoreButton").click();
-    await expect(page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item").first()).toBeVisible();
-    await expect(
-      page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item").filter({ hasText: "Archive" })
-    ).toHaveCount(0);
+    await expect(page.locator(ui.dropdown.openItem).first()).toBeVisible();
+    await expect(page.locator(ui.dropdown.openItem).filter({ hasText: "Archive" })).toHaveCount(0);
     await page.keyboard.press("Escape");
 
     // "All Queries" no longer lists it; "Archived" does
@@ -103,11 +102,11 @@ test.describe("Fork and archive", () => {
 
 test.describe("Tags", () => {
   const dialog = (page: Page) => byTest(page, "EditTagsDialog");
-  const chosen = (page: Page) => dialog(page).locator(".ant-select-selection-item-content");
-  const ok = (page: Page) => dialog(page).locator(".ant-modal-footer .ant-btn-primary");
+  const chosen = (page: Page) => dialog(page).locator(ui.select.valueText);
+  const ok = (page: Page) => dialog(page).locator(ui.dialog.ok);
 
   /** Closes the suggestions list (it covers the buttons) by clicking the dialog title. */
-  const closeSuggestions = (page: Page) => dialog(page).locator(".ant-modal-title").click();
+  const closeSuggestions = (page: Page) => dialog(page).locator(ui.dialog.title).click();
 
   test("tags are added, removed and discarded through the tags dialog, and filter the queries list", async ({
     page,
@@ -128,7 +127,7 @@ test.describe("Tags", () => {
 
     // Add two new tags
     await byTest(page, "EditTagsButton").click();
-    await expect(dialog(page).locator(".ant-select input")).toBeFocused();
+    await expect(dialog(page).locator(`${ui.select.root} input`)).toBeFocused();
     await page.keyboard.type(alpha);
     await page.keyboard.press("Enter");
     await page.keyboard.type(beta);
@@ -143,13 +142,9 @@ test.describe("Tags", () => {
     // Reopen: both are preloaded; remove one with its x, add a third
     await byTest(page, "EditTagsButton").click();
     await expect(chosen(page)).toHaveText([alpha, beta]);
-    await dialog(page)
-      .locator(".ant-select-selection-item")
-      .filter({ hasText: alpha })
-      .locator(".ant-select-selection-item-remove")
-      .click();
+    await dialog(page).locator(ui.select.value).filter({ hasText: alpha }).locator(ui.select.valueRemove).click();
     await expect(chosen(page)).toHaveText([beta]);
-    await dialog(page).locator(".ant-select-selector").click();
+    await dialog(page).locator(ui.select.trigger).click();
     // Existing tags are offered while typing
     await page.keyboard.type(alpha.slice(0, -1));
     await expect(selectOptions(page).filter({ hasText: alpha })).toHaveCount(1);
@@ -165,19 +160,19 @@ test.describe("Tags", () => {
     // Cancel discards
     await byTest(page, "EditTagsButton").click();
     await expect(chosen(page)).toHaveText([beta, gamma]);
-    await expect(dialog(page).locator(".ant-select input")).toBeFocused();
+    await expect(dialog(page).locator(`${ui.select.root} input`)).toBeFocused();
     await page.keyboard.type(`q-discard-${sfx}`);
     await page.keyboard.press("Enter");
     await expect(chosen(page)).toHaveCount(3);
     await closeSuggestions(page);
-    await dialog(page).locator(".ant-modal-footer .ant-btn").filter({ hasText: "Cancel" }).click();
+    await dialog(page).locator(ui.dialog.anyButton).filter({ hasText: "Cancel" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(tagLabels(page)).toHaveText([beta, gamma]);
     expect((await api.get(`/api/queries/${query.id}`)).tags).toEqual([beta, gamma]);
 
     // The tag is in the sidebar of the queries list with its count, and filters the list
     await page.goto("/queries");
-    const sidebarTag = page.locator(".tags-list .ant-menu-item").filter({ hasText: beta });
+    const sidebarTag = page.locator(`.tags-list ${ui.menu.item}`).filter({ hasText: beta });
     await expect(sidebarTag).toHaveText(new RegExp(`${beta}\\s*1$`));
     await sidebarTag.click();
     await expect(listRows(page)).toHaveCount(1);
@@ -233,7 +228,7 @@ test.describe("Favorites", () => {
     await page.getByPlaceholder("Search Queries...").fill(name);
     // The list has reloaded for the search term, and the query is not in it
     await expect(page).toHaveURL(/q=/);
-    await expect(page.locator(".ant-spin-spinning")).toHaveCount(0);
+    await expect(page.locator(ui.spinner)).toHaveCount(0);
     await expect(listRows(page).filter({ hasText: name })).toHaveCount(0);
     await page.goto("/");
     await expect(page.locator(".home-favorites-list")).toContainText("Favorite Queries");

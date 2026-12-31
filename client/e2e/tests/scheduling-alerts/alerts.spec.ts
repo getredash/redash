@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { byTest, createQueryViaApi, dismissToasts, retype, selectOptions, toast } from "../../support/ui";
@@ -93,7 +94,7 @@ test.describe("Alerts", () => {
       [/less than or equals/, "≤"],
     ] as const) {
       await pick(page, criteriaSelect(page, 2), option);
-      await expect(criteriaSelect(page, 2).locator(".ant-select-selection-item")).toHaveText(symbol);
+      await expect(criteriaSelect(page, 2).locator(ui.select.value)).toHaveText(symbol);
     }
 
     const title = page.getByLabel("Alert title");
@@ -121,19 +122,19 @@ test.describe("Alerts", () => {
   test("each notification frequency is saved and shown again in edit mode", async ({ page, api }) => {
     const alert = await createAlertViaApi(api, created, { name: uniqueName("S alert rearm"), queryId });
     const rearm = page.locator(".alert-rearm");
-    const notifications = page.locator(".ant-form-item").filter({ hasText: "Notifications" }).last();
+    const notifications = page.locator(ui.form.field).filter({ hasText: "Notifications" }).last();
     await openAlert(page, alert.id);
     await expect(notifications).toContainText("Notifications are sent just once, until back to normal.");
 
     // At most every 5 minutes
     await startEditing(page);
-    await expect(rearm.locator(".ant-select-selection-item").first()).toHaveText("Just once");
-    await pick(page, rearm.locator(".ant-select").first(), /At most every/);
-    await expect(rearm.locator(".ant-input-number input")).toHaveValue("1");
-    await expect(rearm.locator(".ant-select-selection-item").nth(1)).toHaveText("Hour");
-    await rearm.locator(".ant-input-number input").click();
+    await expect(rearm.locator(ui.select.value).first()).toHaveText("Just once");
+    await pick(page, rearm.locator(ui.select.root).first(), /At most every/);
+    await expect(rearm.locator(`${ui.input.number} input`)).toHaveValue("1");
+    await expect(rearm.locator(ui.select.value).nth(1)).toHaveText("Hour");
+    await rearm.locator(`${ui.input.number} input`).click();
     await retype(page, "5");
-    await pick(page, rearm.locator(".ant-select").nth(1), /^Minutes$/);
+    await pick(page, rearm.locator(ui.select.root).nth(1), /^Minutes$/);
     await saveAlert(page);
     expect((await getAlert(api, alert.id)).rearm).toBe(300);
     await expect(notifications).toContainText(
@@ -142,11 +143,11 @@ test.describe("Alerts", () => {
 
     // Edit mode opens with the saved values; change to "each time"
     await startEditing(page);
-    await expect(rearm.locator(".ant-select-selection-item").first()).toHaveText("At most every");
-    await expect(rearm.locator(".ant-input-number input")).toHaveValue("5");
-    await expect(rearm.locator(".ant-select-selection-item").nth(1)).toHaveText("Minutes");
-    await pick(page, rearm.locator(".ant-select").first(), /Each time alert is evaluated/);
-    await expect(rearm.locator(".ant-input-number")).toHaveCount(0);
+    await expect(rearm.locator(ui.select.value).first()).toHaveText("At most every");
+    await expect(rearm.locator(`${ui.input.number} input`)).toHaveValue("5");
+    await expect(rearm.locator(ui.select.value).nth(1)).toHaveText("Minutes");
+    await pick(page, rearm.locator(ui.select.root).first(), /Each time alert is evaluated/);
+    await expect(rearm.locator(ui.input.number)).toHaveCount(0);
     await saveAlert(page);
     expect((await getAlert(api, alert.id)).rearm).toBe(1);
     await expect(notifications).toContainText(
@@ -155,8 +156,8 @@ test.describe("Alerts", () => {
 
     // Back to "just once"
     await startEditing(page);
-    await expect(rearm.locator(".ant-select-selection-item").first()).toHaveText("Each time alert is evaluated");
-    await pick(page, rearm.locator(".ant-select").first(), /Just once/);
+    await expect(rearm.locator(ui.select.value).first()).toHaveText("Each time alert is evaluated");
+    await pick(page, rearm.locator(ui.select.root).first(), /Just once/);
     await saveAlert(page);
     expect((await getAlert(api, alert.id)).rearm).toBeNull();
     await expect(notifications).toContainText("Notifications are sent just once, until back to normal.");
@@ -170,14 +171,14 @@ test.describe("Alerts", () => {
       "Value {{QUERY_RESULT_VALUE}} {{ALERT_CONDITION}} threshold {{ALERT_THRESHOLD}}\n" +
       "Query: {{QUERY_NAME}} {{QUERY_URL}}\nAlert: {{ALERT_URL}}";
     const template = page.locator(".alert-template");
-    const notifications = page.locator(".ant-form-item").filter({ hasText: "Notifications" }).last();
+    const notifications = page.locator(ui.form.field).filter({ hasText: "Notifications" }).last();
 
     await openAlert(page, alert.id);
     await expect(notifications).toContainText("Set to default notification template.");
     await startEditing(page);
-    await expect(template.locator(".ant-select-selection-item")).toHaveText("Use default template");
+    await expect(template.locator(ui.select.value)).toHaveText("Use default template");
     await expect(byTest(page, "AlertCustomTemplate")).toHaveCount(0);
-    await pick(page, template.locator(".ant-select"), /Custom template/);
+    await pick(page, template.locator(ui.select.root), /Custom template/);
     await byTest(page, "CustomSubject").click();
     await page.keyboard.insertText(subject);
     await byTest(page, "CustomBody").click();
@@ -200,12 +201,12 @@ test.describe("Alerts", () => {
 
     // Back to the default template: asks first, then clears both fields
     await startEditing(page);
-    await expect(template.locator(".ant-select-selection-item")).toHaveText("Use custom template");
+    await expect(template.locator(ui.select.value)).toHaveText("Use custom template");
     await expect(byTest(page, "CustomSubject")).toHaveValue(subject);
-    await pick(page, template.locator(".ant-select"), /Default template/);
-    const confirm = page.locator(".ant-modal-confirm");
+    await pick(page, template.locator(ui.select.root), /Default template/);
+    const confirm = page.locator(ui.confirm.root);
     await expect(confirm).toContainText("Switching to default template will discard your custom template.");
-    await confirm.locator(".ant-btn-primary").click();
+    await confirm.locator(ui.button.primary).click();
     await expect(byTest(page, "AlertCustomTemplate")).toHaveCount(0);
     await saveAlert(page);
     const { options } = await getAlert(api, alert.id);
@@ -217,7 +218,7 @@ test.describe("Alerts", () => {
   test("an alert is muted from the menu, shown as muted in the list, and unmuted", async ({ page, api }) => {
     const name = uniqueName("S alert mute");
     const alert = await createAlertViaApi(api, created, { name, queryId });
-    const banner = page.locator(".ant-alert").filter({ hasText: "Notifications are muted" });
+    const banner = page.locator(ui.alert).filter({ hasText: "Notifications are muted" });
     await openAlert(page, alert.id);
     await expect(banner).toHaveCount(0);
 
@@ -246,7 +247,7 @@ test.describe("Alerts", () => {
     await openAlert(page, alert.id);
 
     await alertMenu(page, "Delete");
-    const confirm = page.locator(".ant-modal-confirm");
+    const confirm = page.locator(ui.confirm.root);
     await expect(confirm).toContainText("Are you sure you want to delete this alert?");
     await confirm.getByRole("button", { name: "Delete" }).click();
     await expect(toast(page)).toContainText("Alert deleted successfully.");
@@ -311,7 +312,7 @@ test.describe("Alerts", () => {
       name: uniqueName("S alert without schedule"),
       queryId,
     });
-    const hint = page.locator(".ant-form-item").filter({ hasText: "Query" }).first().locator(".ant-form-item-explain");
+    const hint = page.locator(ui.form.field).filter({ hasText: "Query" }).first().locator(ui.form.hint);
 
     await openAlert(page, withSchedule.id);
     await expect(hint.first()).toHaveText("Scheduled to refresh Every 30 days");

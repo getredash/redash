@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { createQueryViaApi } from "../../support/ui";
 import {
@@ -43,7 +44,7 @@ test.describe("Refresh Schedule dialog", () => {
   const savedSchedule = (api: RedashApi, id: number) => async () => (await getQuery(api, id)).schedule;
   const checkedWeekdays = (page: Page) =>
     page
-      .locator('[data-testid="weekday"] .ant-radio-button-wrapper')
+      .locator(`[data-testid="weekday"] ${ui.radio.button}`)
       .evaluateAll((days) => days.flatMap((day, index) => (day.className.includes("checked") ? [index] : [])));
 
   test("every 1 minute is stored as 60 seconds and shown as 'Every minute'", async ({ page, api, seed }) => {
@@ -51,7 +52,7 @@ test.describe("Refresh Schedule dialog", () => {
     await expect(scheduleLink(page)).toHaveText("Never");
 
     const dialog = await openScheduleDialog(page);
-    await expect(intervalSelect(dialog).locator(".ant-select-selection-item")).toHaveText("Never");
+    await expect(intervalSelect(dialog).locator(ui.select.value)).toHaveText("Never");
     // "Never" has nothing else to choose
     await expect(dialog.locator('[data-testid="time"], [data-testid="weekday"], [data-testid="ends"]')).toHaveCount(0);
 
@@ -77,7 +78,7 @@ test.describe("Refresh Schedule dialog", () => {
     await expect(await scheduleTooltip(page)).toHaveText("Refreshes every 5 minutes");
 
     dialog = await openScheduleDialog(page);
-    await expect(intervalSelect(dialog).locator(".ant-select-selection-item")).toHaveText("5 minutes");
+    await expect(intervalSelect(dialog).locator(ui.select.value)).toHaveText("5 minutes");
     await pickInterval(page, dialog, "1 hour");
     await expect(dialog.locator('[data-testid="time"], [data-testid="weekday"]')).toHaveCount(0);
     await confirmSchedule(page, dialog);
@@ -110,7 +111,7 @@ test.describe("Refresh Schedule dialog", () => {
     await expect(scheduleLink(page)).toHaveText("Every day");
     await expect(await scheduleTooltip(page)).toHaveText("Refreshes every day at 14:35");
     dialog = await openScheduleDialog(page);
-    await expect(intervalSelect(dialog).locator(".ant-select-selection-item")).toHaveText("1 day");
+    await expect(intervalSelect(dialog).locator(ui.select.value)).toHaveText("1 day");
     await expect(dialog.locator('[data-testid="time"] input')).toHaveValue("14:35");
     await expect(dialog.locator('[data-testid="utc"]')).toHaveText(`(${utc} UTC)`);
   });
@@ -121,7 +122,7 @@ test.describe("Refresh Schedule dialog", () => {
 
     let dialog = await openScheduleDialog(page);
     await pickInterval(page, dialog, "1 week");
-    const weekdays = dialog.locator('[data-testid="weekday"] .ant-radio-button-wrapper');
+    const weekdays = dialog.locator(`[data-testid="weekday"] ${ui.radio.button}`);
     await expect(weekdays).toHaveText(["S", "M", "T", "W", "T", "F", "S"]);
     expect(await checkedWeekdays(page), "Sunday is chosen by default").toEqual([0]);
     await weekdays.nth(3).click();
@@ -138,7 +139,7 @@ test.describe("Refresh Schedule dialog", () => {
     // The days are a single choice: another day replaces the first one
     dialog = await openScheduleDialog(page);
     expect(await checkedWeekdays(page)).toEqual([3]);
-    await dialog.locator('[data-testid="weekday"] .ant-radio-button-wrapper').nth(5).click();
+    await dialog.locator(`[data-testid="weekday"] ${ui.radio.button}`).nth(5).click();
     expect(await checkedWeekdays(page)).toEqual([5]);
     await confirmSchedule(page, dialog);
     await expect.poll(savedSchedule(api, id)).toMatchObject({ interval: 604800, time: utc, day_of_week: "Friday" });
@@ -157,16 +158,16 @@ test.describe("Refresh Schedule dialog", () => {
     let dialog = await openScheduleDialog(page);
     await pickInterval(page, dialog, "1 hour");
     const ends = dialog.locator('[data-testid="ends"]');
-    await expect(ends.locator(".ant-radio-wrapper-checked")).toHaveText("Never");
-    await expect(ends.locator(".ant-picker")).toHaveCount(0);
-    await ends.locator(".ant-radio-wrapper").filter({ hasText: "On" }).click();
-    await expect(ends.locator(".ant-picker input")).toHaveValue(today);
+    await expect(ends.locator(ui.radio.checked)).toHaveText("Never");
+    await expect(ends.locator(ui.datePicker.root)).toHaveCount(0);
+    await ends.locator(ui.radio.option).filter({ hasText: "On" }).click();
+    await expect(ends.locator(`${ui.datePicker.root} input`)).toHaveValue(today);
 
-    await ends.locator(".ant-picker").click();
-    const calendar = page.locator(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden)");
-    await calendar.locator(".ant-picker-header-next-btn").click();
+    await ends.locator(ui.datePicker.root).click();
+    const calendar = page.locator(ui.datePicker.openPopup);
+    await calendar.locator(ui.datePicker.nextMonth).click();
     await calendar.locator(`td[title="${nextMonth20th}"]`).click();
-    await expect(ends.locator(".ant-picker input")).toHaveValue(nextMonth20th);
+    await expect(ends.locator(`${ui.datePicker.root} input`)).toHaveValue(nextMonth20th);
     await confirmSchedule(page, dialog);
 
     await expect
@@ -178,8 +179,8 @@ test.describe("Refresh Schedule dialog", () => {
 
     await page.reload();
     dialog = await openScheduleDialog(page);
-    await expect(dialog.locator('[data-testid="ends"] .ant-radio-wrapper-checked')).toHaveText("On");
-    await expect(dialog.locator('[data-testid="ends"] .ant-picker input')).toHaveValue(nextMonth20th);
+    await expect(dialog.locator(`[data-testid="ends"] ${ui.radio.checked}`)).toHaveText("On");
+    await expect(dialog.locator(`[data-testid="ends"] ${ui.datePicker.root} input`)).toHaveValue(nextMonth20th);
   });
 
   test("Cancel keeps the schedule, the source view shows it, and 'Never' removes it", async ({ page, api, seed }) => {
@@ -189,14 +190,14 @@ test.describe("Refresh Schedule dialog", () => {
 
     let dialog = await openScheduleDialog(page);
     await pickInterval(page, dialog, "1 hour");
-    await dialog.locator(".ant-modal-footer .ant-btn").filter({ hasText: "Cancel" }).click();
+    await dialog.locator(ui.dialog.anyButton).filter({ hasText: "Cancel" }).click();
     await expect(dialog).toBeHidden();
     await expect(scheduleLink(page)).toHaveText("Every 5 minutes");
     expect((await getQuery(api, id)).schedule).toEqual(fiveMinutes);
     // The cancelled choice is not kept for the next time the dialog opens either
     dialog = await openScheduleDialog(page);
-    await expect(intervalSelect(dialog).locator(".ant-select-selection-item")).toHaveText("5 minutes");
-    await dialog.locator(".ant-modal-footer .ant-btn").filter({ hasText: "Cancel" }).click();
+    await expect(intervalSelect(dialog).locator(ui.select.value)).toHaveText("5 minutes");
+    await dialog.locator(ui.dialog.anyButton).filter({ hasText: "Cancel" }).click();
     await expect(dialog).toBeHidden();
 
     await page.goto(`/queries/${id}/source`);

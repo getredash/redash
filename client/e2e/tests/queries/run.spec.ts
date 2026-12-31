@@ -1,3 +1,4 @@
+import { expectState } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
@@ -129,7 +130,7 @@ test.describe("Query errors", () => {
     let execution = await run(page);
     expect(execution.error).toMatch(/Error running query:.*syntax error at or near "selec".*LINE 1/);
     // Shown in a red box
-    await expect(executionStatus(page)).toHaveClass(/ant-alert-error/);
+    await expectState(executionStatus(page), "alertError");
 
     await setSql(page, "select * from no_such_table_q");
     execution = await run(page);

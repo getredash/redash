@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test } from "../../support/fixtures";
 import { byTest, createQueryViaApi, dismissToasts, pick, toast } from "../../support/ui";
 import { listRows, uniqueToken } from "./helpers";
@@ -64,9 +65,9 @@ test.describe("Settings > General", () => {
       await expect(checkbox(page, flag)).toBeChecked({ checked: !!before[flag] });
     }
     // The time formats are all 24-hour ones
-    await byTest(page, "TimeFormatSelect").locator(".ant-select-selector").click();
+    await byTest(page, "TimeFormatSelect").locator(ui.select.trigger).click();
     // In no particular order: the server builds the list from a set, so the order changes between server processes
-    const timeFormats = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option");
+    const timeFormats = page.locator(ui.select.openOption);
     await expect(timeFormats).toHaveCount(3);
     expect((await timeFormats.allTextContents()).sort()).toEqual(["HH:mm", "HH:mm:ss", "HH:mm:ss.SSS"]);
     await page.keyboard.press("Escape");
@@ -90,7 +91,7 @@ test.describe("Settings > General", () => {
       // Persisted: a freshly loaded form shows the saved values
       await page.goto("/settings/general");
       await expect(byTest(page, "DateFormatSelect")).toContainText(date);
-      await expect(byTest(page, "TimeFormatSelect").locator(".ant-select-selection-item")).toHaveText(time);
+      await expect(byTest(page, "TimeFormatSelect").locator(ui.select.value)).toHaveText(time);
       for (const flag of FLAGS) {
         await expect(checkbox(page, flag)).toBeChecked({ checked: !before[flag] });
       }

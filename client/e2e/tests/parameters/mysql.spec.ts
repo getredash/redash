@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { createQueryViaApi } from "../../support/ui";
 import {
@@ -105,7 +106,7 @@ for (const dialect of ["mysql", "postgres"] as const) {
     await typeValue(page, "cat", "Software");
     await typeValue(page, "minq", "2");
     await typeRange(page, "r", shown(formats, "2026-02-01"), shown(formats, "2026-04-30"));
-    await tags(page, "channels").filter({ hasText: "partner" }).locator(".ant-select-selection-item-remove").click();
+    await tags(page, "channels").filter({ hasText: "partner" }).locator(ui.select.valueRemove).click();
     await choose(page, "channels", "web", "direct");
     await expectPending(page, 4);
     await apply(page);

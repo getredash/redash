@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectNotState, ui } from "../../support/components";
 import { INTERNAL } from "../../support/env";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, dismissToasts, toast } from "../../support/ui";
@@ -14,7 +15,7 @@ async function openDestinations(page: Page) {
   const list = page.waitForResponse((response) => response.url().endsWith("/api/destinations"));
   await page.goto("/destinations");
   await Promise.all([types, list]);
-  await expect(page.locator(".loading-state, .ant-spin-spinning")).toHaveCount(0);
+  await expect(page.locator(`.loading-state, ${ui.spinner}`)).toHaveCount(0);
 }
 
 /** Creates a destination through the "New Alert Destination" dialog and returns its id. */
@@ -112,7 +113,7 @@ test.describe("Alert destinations", () => {
       }
     });
     await byTest(page, "CreateSourceSaveButton").click();
-    await expect(dialog(page).locator(".ant-form-item-explain-error")).toHaveText([
+    await expect(dialog(page).locator(ui.form.error)).toHaveText([
       "This field is required.",
       "This field is required.",
     ]);
@@ -133,7 +134,7 @@ test.describe("Alert destinations", () => {
     await byTest(page, "CardsList").getByText(name).click();
     await expect(page).toHaveURL(new RegExp(`/destinations/${spare.id}$`));
     await form(page).getByRole("button", { name: "Delete" }).click();
-    const confirm = page.locator(".ant-modal-confirm");
+    const confirm = page.locator(ui.confirm.root);
     await expect(confirm).toContainText("Are you sure you want to delete this alert destination?");
     const deleted = page.waitForResponse(
       (response) => response.request().method() === "DELETE" && response.url().endsWith(`/api/destinations/${spare.id}`)
@@ -174,12 +175,12 @@ test.describe("Alert destinations", () => {
   /** Chooses destinations in the alert page's "Add" dialog and saves. */
   async function addDestinations(page: Page, names: string[]) {
     await byTest(page, "ShowAddAlertSubDialog").click();
-    const add = page.locator(".ant-modal").filter({ hasText: "Add Existing Alert Destinations" });
+    const add = page.locator(ui.dialog.root).filter({ hasText: "Add Existing Alert Destinations" });
     for (const name of names) {
       await add.locator(".destination-wrapper").filter({ hasText: name }).first().click();
     }
-    await expect(add.locator(".ant-modal-footer .ant-btn-primary")).toHaveText(`Save (${names.length})`);
-    await add.locator(".ant-modal-footer .ant-btn-primary").click();
+    await expect(add.locator(ui.dialog.ok)).toHaveText(`Save (${names.length})`);
+    await add.locator(ui.dialog.ok).click();
     await expect(toast(page)).toContainText("Subscribed.");
     await expect(add).toBeHidden();
     await dismissToasts(page);
@@ -193,7 +194,7 @@ test.describe("Alert destinations", () => {
 
     await page.goto(`/alerts/${alert.id}`);
     await expect(toggle).toHaveAttribute("aria-checked", "false");
-    await expect(toggle).not.toHaveClass(/ant-switch-loading/);
+    await expectNotState(toggle, "switchLoading");
     await expect(panel.locator("li")).toHaveText([owner]);
 
     // One at a time; adding several in one go has its own test below
@@ -206,11 +207,11 @@ test.describe("Alert destinations", () => {
 
     // A destination that is already added cannot be chosen again
     await byTest(page, "ShowAddAlertSubDialog").click();
-    const add = page.locator(".ant-modal").filter({ hasText: "Add Existing Alert Destinations" });
+    const add = page.locator(ui.dialog.root).filter({ hasText: "Add Existing Alert Destinations" });
     const alreadyAdded = add.locator(".select-items-list.disabled").filter({ hasText: email.name });
     await expect(alreadyAdded).toBeVisible();
     await alreadyAdded.click();
-    await expect(add.locator(".ant-modal-footer .ant-btn-primary")).toBeDisabled();
+    await expect(add.locator(ui.dialog.ok)).toBeDisabled();
     await add.getByRole("button", { name: "Cancel" }).click();
     await expect(add).toBeHidden();
 
@@ -240,7 +241,7 @@ test.describe("Alert destinations", () => {
     const { alert, email, webhook } = await alertAndDestinations(api, seed.dataSources.postgres);
     const panel = byTest(page, "AlertDestinations");
     await page.goto(`/alerts/${alert.id}`);
-    await expect(byTest(page, "UserEmailToggle")).not.toHaveClass(/ant-switch-loading/);
+    await expectNotState(byTest(page, "UserEmailToggle"), "switchLoading");
 
     await addDestinations(page, [email.name, webhook.name]);
     expect(await subscriptions(api, alert.id), "both are saved").toEqual([email.name, webhook.name].sort());

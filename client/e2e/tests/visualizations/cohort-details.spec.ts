@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, centerOf } from "../../support/ui";
 import {
@@ -85,11 +86,13 @@ function detailsFields(scope: Page | Locator): Promise<string[][]> {
     .locator(".details-viz")
     .first()
     .locator("tr")
-    .evaluateAll((trs) =>
-      trs.map((tr) => [
-        (tr.querySelector(".ant-descriptions-item-label")?.textContent || "").trim(),
-        (tr.querySelector(".ant-descriptions-item-content")?.textContent || "").trim(),
-      ])
+    .evaluateAll(
+      (trs, selectors) =>
+        trs.map((tr) => [
+          (tr.querySelector(selectors.label)?.textContent || "").trim(),
+          (tr.querySelector(selectors.content)?.textContent || "").trim(),
+        ]),
+      ui.descriptions
     );
 }
 
@@ -218,22 +221,19 @@ test.describe("Details view", () => {
     await typeIn(page, "Details.Column.city.Description", "Where it went");
     await expect(pv.locator(".details-viz .fa-info-circle")).toHaveCount(1);
     await columnPanel(page, "Details", "city")
-      .locator(".ant-radio-button-wrapper")
+      .locator(ui.radio.button)
       .filter({ has: byTest(page, "TextAlignmentSelect.Right") })
       .click();
     const cityValue = pv
       .locator(".details-viz tr")
       .filter({ hasText: "Ship-to city" })
-      .locator(".ant-descriptions-item-content div")
+      .locator(`${ui.descriptions.content} div`)
       .first();
     await expect(cityValue).toHaveCSS("text-align", "right");
     await toggleColumn(page, "Details", "city");
 
     // Allow HTML: escaped before, bold after
-    const noteValue = pv
-      .locator(".details-viz tr")
-      .filter({ hasText: /^note/ })
-      .locator(".ant-descriptions-item-content");
+    const noteValue = pv.locator(".details-viz tr").filter({ hasText: /^note/ }).locator(ui.descriptions.content);
     await expect(noteValue).toHaveText("gift <b>wrap</b>");
     await expect(noteValue.locator("b")).toHaveCount(0);
     expect(await noteValue.innerHTML()).toContain("gift &lt;b&gt;wrap&lt;/b&gt;");
@@ -272,8 +272,8 @@ test.describe("Details view", () => {
     const { createVisualizationViaApi } = await import("../../support/ui");
     const id = await createVisualizationViaApi(api, queryId, { type: "DETAILS", name: "Details", options: {} });
     await openViewPage(page, queryId, id);
-    const pager = page.locator(".details-viz .ant-pagination");
-    const active = pager.locator(".ant-pagination-item-active");
+    const pager = page.locator(`.details-viz ${ui.pagination.root}`);
+    const active = pager.locator(ui.pagination.activePage);
     const shown = async () => {
       const fields = Object.fromEntries(await detailsFields(page));
       return [fields.id, fields.city, fields.amount];
@@ -286,19 +286,19 @@ test.describe("Details view", () => {
     await expect(active).toHaveText("1");
     await expect.poll(shown).toEqual(["1", "Tel Aviv", "229.54"]);
 
-    await pager.locator(".ant-pagination-next").click();
+    await pager.locator(ui.pagination.next).click();
     await expect(active).toHaveText("2");
     await expect.poll(shown).toEqual(expected(2));
 
-    await pager.locator(".ant-pagination-item-5").click();
+    await pager.locator(ui.pagination.pageNumber(5)).click();
     await expect(active).toHaveText("5");
     await expect.poll(shown).toEqual(expected(5));
 
-    await pager.locator(".ant-pagination-item").last().click();
+    await pager.locator(ui.pagination.page).last().click();
     await expect(active).toHaveText("25");
     await expect.poll(shown).toEqual(expected(25));
 
-    await pager.locator(".ant-pagination-prev").click();
+    await pager.locator(ui.pagination.previous).click();
     await expect(active).toHaveText("24");
     await expect.poll(shown).toEqual(expected(24));
   });

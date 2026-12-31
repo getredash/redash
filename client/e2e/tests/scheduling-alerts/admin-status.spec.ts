@@ -1,14 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { createQueryViaApi } from "../../support/ui";
 import { Created, everyMinute, lastRefreshRun, setSchedule, waitForJob } from "./helpers";
 
 const card = (page: Page, title: string) =>
-  page.locator(".ant-card").filter({ has: page.getByText(title, { exact: true }) });
-const item = (scope: Locator, name: string) => scope.locator(".ant-list-item").filter({ hasText: name });
+  page.locator(ui.card).filter({ has: page.getByText(title, { exact: true }) });
+const item = (scope: Locator, name: string) => scope.locator(ui.listItem).filter({ hasText: name });
 const adminTab = (page: Page, name: string) =>
-  page.locator(".admin-page-layout .ant-menu-item a").filter({ hasText: name });
-const activePane = (page: Page) => page.locator(".ant-tabs-tabpane-active");
+  page.locator(`.admin-page-layout ${ui.menu.item} a`).filter({ hasText: name });
+const activePane = (page: Page) => page.locator(ui.tabs.activePane);
 
 test.describe("Admin status pages", () => {
   const created = new Created();
@@ -50,9 +51,9 @@ test.describe("Admin status pages", () => {
     const queues = card(page, "Queues");
     const names = Object.keys(status.manager.queues);
     expect(names).toEqual(expect.arrayContaining(["default", "periodic", "queries"]));
-    await expect(queues.locator(".ant-list-item")).toHaveCount(names.length);
+    await expect(queues.locator(ui.listItem)).toHaveCount(names.length);
     for (const name of names) {
-      await expect(queues.locator(".ant-list-item").filter({ hasText: new RegExp(`^${name}\\d+$`) })).toHaveCount(1);
+      await expect(queues.locator(ui.listItem).filter({ hasText: new RegExp(`^${name}\\d+$`) })).toHaveCount(1);
     }
 
     // Redash Database: sizes, human readable
@@ -61,7 +62,7 @@ test.describe("Admin status pages", () => {
     await expect(item(database, "Redash DB Size").locator(".badge")).toHaveText(/^[\d.]+ ?(bytes|[KMGT]i?B)$/i);
 
     // The three admin pages are linked
-    await expect(page.locator(".admin-page-layout .ant-menu-item a")).toHaveText([
+    await expect(page.locator(`.admin-page-layout ${ui.menu.item} a`)).toHaveText([
       "System Status",
       "RQ Status",
       "Outdated Queries",
@@ -102,14 +103,14 @@ test.describe("Admin status pages", () => {
       0
     );
     expect(startedTotal).toBeGreaterThanOrEqual(1);
-    await expect(page.locator(".ant-card").filter({ hasText: "Started Jobs" }).locator(".f-20")).toHaveText(
+    await expect(page.locator(ui.card).filter({ hasText: "Started Jobs" }).locator(".f-20")).toHaveText(
       String(startedTotal)
     );
-    await expect(page.locator(".ant-card").filter({ hasText: "Queued Jobs" }).locator(".f-20")).toHaveText(/^\d+$/);
+    await expect(page.locator(ui.card).filter({ hasText: "Queued Jobs" }).locator(".f-20")).toHaveText(/^\d+$/);
 
     // Queues tab (the default): every queue, and "queries" has a started job
-    const rows = activePane(page).locator("tbody tr.ant-table-row");
-    await expect(page.locator(".ant-tabs-tab-active")).toHaveText("Queues");
+    const rows = activePane(page).locator(ui.table.row);
+    await expect(page.locator(ui.tabs.activeTab)).toHaveText("Queues");
     await expect(rows).toHaveCount(Object.keys(rq.queues).length);
     const queriesRow = rows.filter({ has: page.locator("td:first-child", { hasText: /^queries$/ }) });
     await expect(queriesRow.locator("td").nth(1)).toHaveText(String(rq.queues.queries.started.length));
@@ -117,7 +118,7 @@ test.describe("Admin status pages", () => {
 
     // Workers tab: one of them is busy with the query's job
     await page
-      .locator(".ant-tabs-tab")
+      .locator(ui.tabs.tab)
       .filter({ hasText: /^Workers$/ })
       .click();
     await expect(page).toHaveURL(/#workers$/);
@@ -130,7 +131,7 @@ test.describe("Admin status pages", () => {
 
     // Queries tab: the started job of this query
     await page
-      .locator(".ant-tabs-tab")
+      .locator(ui.tabs.tab)
       .filter({ hasText: /^Queries$/ })
       .click();
     await expect(page).toHaveURL(/#queries$/);
@@ -145,7 +146,7 @@ test.describe("Admin status pages", () => {
 
     // Other Jobs tab has its own table
     await page
-      .locator(".ant-tabs-tab")
+      .locator(ui.tabs.tab)
       .filter({ hasText: /^Other Jobs$/ })
       .click();
     await expect(page).toHaveURL(/#other$/);
@@ -154,17 +155,17 @@ test.describe("Admin status pages", () => {
     // When the query is over, its job is gone and no worker holds it. The tab is kept in the URL.
     expect((await waitForJob(api, job)).status).toBe(3);
     await page
-      .locator(".ant-tabs-tab")
+      .locator(ui.tabs.tab)
       .filter({ hasText: /^Queries$/ })
       .click();
     await expect(page).toHaveURL(/#queries$/);
     await page.reload();
-    await expect(page.locator(".ant-tabs-tab-active")).toHaveText("Queries");
-    await expect(activePane(page).locator(".ant-spin-spinning")).toHaveCount(0);
+    await expect(page.locator(ui.tabs.activeTab)).toHaveText("Queries");
+    await expect(activePane(page).locator(ui.spinner)).toHaveCount(0);
     await expect(activePane(page).locator("thead th").first()).toHaveText("Queue");
     await expect(mine).toHaveCount(0);
     await page
-      .locator(".ant-tabs-tab")
+      .locator(ui.tabs.tab)
       .filter({ hasText: /^Workers$/ })
       .click();
     await expect(rows).toHaveCount(rq.workers.length);

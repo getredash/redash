@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test } from "../../support/fixtures";
 import { byTest, centerOf, getSql, pick, setSql } from "../../support/ui";
@@ -88,11 +89,11 @@ test.describe("Autocomplete", () => {
     await expect(toggle.locator("i")).toHaveClass("icon icon-flash");
 
     await toggle.hover();
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toContainText("Live Autocomplete Enabled");
+    await expect(page.locator(ui.tooltip.open)).toContainText("Live Autocomplete Enabled");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-label", "Enable live autocomplete");
     await expect(toggle.locator("i")).toHaveClass("icon icon-flash-off");
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toContainText("Live Autocomplete Disabled");
+    await expect(page.locator(ui.tooltip.open)).toContainText("Live Autocomplete Disabled");
 
     await editor(page).click();
     await typeKeys(page, "select * from ord");
@@ -126,7 +127,7 @@ test.describe("Format query", () => {
       "select category, count(*) as n, sum(amount) as revenue from orders where channel = 'web' group by category order by n desc";
     await setSql(page, sql);
     await formatButton(page).hover();
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toContainText("Format Query");
+    await expect(page.locator(ui.tooltip.open)).toContainText("Format Query");
     await formatButton(page).click();
 
     await expect.poll(async () => (await getSql(page)).split("\n").length).toBeGreaterThan(4);

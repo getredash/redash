@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectNotState, expectState, ui } from "../../support/components";
 import { DATA_SOURCES, MOD } from "../../support/env";
 import { expect, type RedashApi } from "../../support/fixtures";
 import { byTest, selectDataSource, selectOptions, setSql } from "../../support/ui";
@@ -105,7 +106,7 @@ export async function openView(page: Page, queryId: number, search = ""): Promis
 export async function newQuery(page: Page, sql?: string): Promise<Formats> {
   const formats = await gotoAndReadFormats(page, "/queries/new");
   await page.locator('[data-test="QueryEditor"] .ace_content').waitFor();
-  await expect(byTest(page, "SelectDataSource")).not.toHaveClass(/ant-select-(loading|disabled)/);
+  await expectNotState(byTest(page, "SelectDataSource"), "selectBusyOrDisabled");
   await selectDataSource(page, DATA_SOURCES.postgres);
   if (sql) {
     await setSql(page, sql);
@@ -144,19 +145,19 @@ export function shown(formats: Formats, iso: string): string {
 
 /** The calendar / time popup that is open. */
 export function pickerPopup(page: Page): Locator {
-  return page.locator(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden)");
+  return page.locator(ui.datePicker.openPopup);
 }
 
 /** Clicks a value in one of the hour / minute / second columns of the open time picker. */
 export async function pickTime(page: Page, column: number, value: string) {
   const cell = pickerPopup(page)
-    .locator(".ant-picker-time-panel-column")
+    .locator(ui.datePicker.timeColumn)
     .nth(column)
     .locator("li")
     .filter({ hasText: new RegExp(`^${value}$`) });
   await cell.scrollIntoViewIfNeeded();
   await cell.click();
-  await expect(cell).toHaveClass(/ant-picker-time-panel-cell-selected/);
+  await expectState(cell, "timeSelected");
 }
 
 /** Opens the lightning (dynamic value) menu of a date or date-range parameter. */
@@ -169,7 +170,7 @@ export async function openDynamicMenu(page: Page, name: string): Promise<Locator
 
 /** Texts of the open dynamic-value menu, one per entry, with single spaces. */
 export async function dynamicMenuItems(menu: Locator): Promise<string[]> {
-  const texts = await menu.locator("li.ant-dropdown-menu-item").allInnerTexts();
+  const texts = await menu.locator(ui.dropdown.item).allInnerTexts();
   return texts.map((text) => text.replace(/\s+/g, " ").trim());
 }
 
@@ -187,7 +188,7 @@ export function valueInput(page: Page, name: string): Locator {
 
 /** The `<input>` elements of a parameter (one; two for a range), without the search box of a dropdown. */
 export function field(page: Page, name: string): Locator {
-  return valueInput(page, name).locator("input:not(.ant-select-selection-search-input)");
+  return valueInput(page, name).locator(`input:not(${ui.select.searchInput})`);
 }
 
 /** Names of the parameters in the order they are shown. */
@@ -238,7 +239,7 @@ export async function typeRange(page: Page, name: string, start: string, end: st
 
 /** Opens the dropdown of a dropdown parameter. */
 export async function openDropdown(page: Page, name: string) {
-  await valueInput(page, name).locator(".ant-select-selector").click();
+  await valueInput(page, name).locator(ui.select.trigger).click();
   await expect(selectOptions(page).first()).toBeVisible();
 }
 
@@ -253,15 +254,15 @@ export async function choose(page: Page, name: string, ...options: string[]) {
   for (const text of options) {
     await option(page, text).click();
   }
-  if ((await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").count()) > 0) {
+  if ((await page.locator(ui.select.openList).count()) > 0) {
     await page.keyboard.press("Escape");
   }
-  await expect(page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")).toHaveCount(0);
+  await expect(page.locator(ui.select.openList)).toHaveCount(0);
 }
 
 /** The tags of a multi-value dropdown parameter. */
 export function tags(page: Page, name: string): Locator {
-  return valueInput(page, name).locator(".ant-select-selection-item");
+  return valueInput(page, name).locator(ui.select.value);
 }
 
 export function applyButton(page: Page): Locator {
@@ -274,7 +275,7 @@ export async function expectPending(page: Page, count: number) {
     await expect(applyButton(page)).toHaveAttribute("data-show", "false");
   } else {
     await expect(applyButton(page)).toHaveAttribute("data-show", "true");
-    await expect(applyButton(page).locator(".ant-badge-count")).toHaveAttribute("title", String(count));
+    await expect(applyButton(page).locator(ui.badgeCount)).toHaveAttribute("title", String(count));
   }
 }
 
@@ -297,17 +298,17 @@ export async function resultRows(page: Page): Promise<Record<string, string>[]> 
   if ((await table.count()) === 0) {
     return [];
   }
-  return table.evaluate((element) => {
+  return table.evaluate((element, rowSelector) => {
     const text = (cell: Element) => (cell.textContent || "").trim();
     const headers = Array.from(element.querySelectorAll("thead th")).map(text);
-    return Array.from(element.querySelectorAll("tbody tr.ant-table-row")).map((tr) =>
+    return Array.from(element.querySelectorAll(rowSelector)).map((tr) =>
       Object.fromEntries(
         Array.from(tr.querySelectorAll("td"))
           .map((td, index) => [headers[index], text(td)])
           .filter(([header]) => header)
       )
     );
-  });
+  }, ui.table.row);
 }
 
 /** Adds what the page says about the run to a failed result assertion, e.g. the database error. */
@@ -343,7 +344,7 @@ export function runError(page: Page): Locator {
 // ---------- the parameter settings dialog ----------
 
 export function dialog(page: Page): Locator {
-  return page.locator(".ant-modal-wrap:not([style*='display: none']) .ant-modal");
+  return page.locator(ui.dialog.open);
 }
 
 /** Opens the settings dialog of a parameter with its cog. */
@@ -354,9 +355,9 @@ export async function openSettings(page: Page, name: string) {
 
 /** Picks a type in the dialog that is open. */
 export async function chooseType(page: Page, label: string) {
-  await byTest(dialog(page), "ParameterTypeSelect").locator(".ant-select-selector").click();
+  await byTest(dialog(page), "ParameterTypeSelect").locator(ui.select.trigger).click();
   await option(page, label).click();
-  await expect(byTest(dialog(page), "ParameterTypeSelect").locator(".ant-select-selection-item")).toHaveText(label);
+  await expect(byTest(dialog(page), "ParameterTypeSelect").locator(ui.select.value)).toHaveText(label);
 }
 
 /**
@@ -374,7 +375,7 @@ export async function confirmSettings(page: Page) {
   await expect(dialog(page)).toHaveCount(0);
   if (autosave) {
     expect((await autosave).ok(), "the query was saved after the parameter was edited").toBe(true);
-    await expect(byTest(page, "SaveButton")).not.toHaveClass(/ant-btn-loading/);
+    await expectNotState(byTest(page, "SaveButton"), "buttonLoading");
   }
 }
 
@@ -399,14 +400,14 @@ export async function allowMultiple(page: Page, quotation?: "Single Quotation Ma
   await byTest(dialog(page), "AllowMultipleValuesCheckbox").click();
   await expect(byTest(dialog(page), "QuotationSelect")).toBeVisible();
   if (quotation) {
-    await byTest(dialog(page), "QuotationSelect").locator(".ant-select-selector").click();
+    await byTest(dialog(page), "QuotationSelect").locator(ui.select.trigger).click();
     await option(page, quotation).click();
   }
 }
 
 /** The help texts under the fields of the dialog. */
 export function dialogHelp(page: Page): Locator {
-  return dialog(page).locator(".ant-form-item-explain");
+  return dialog(page).locator(ui.form.hint);
 }
 
 // ---------- geometry ----------

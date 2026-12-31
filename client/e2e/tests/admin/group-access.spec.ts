@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, execute, renameQuery, selectOptions, setSql, tableRows } from "../../support/ui";
@@ -73,7 +74,7 @@ test.describe("A group's access to a data source", () => {
     await page.goto("/groups");
     await page.getByRole("button", { name: /New Group/ }).click();
     await page.getByPlaceholder("Group Name").fill(groupName);
-    await page.locator(".ant-modal-footer .ant-btn-primary").click();
+    await page.locator(ui.dialog.ok).click();
     await page.waitForURL(/\/groups\/\d+$/);
     groupId = Number(page.url().match(/\/groups\/(\d+)/)?.[1]);
 
@@ -86,9 +87,7 @@ test.describe("A group's access to a data source", () => {
     const permissions = row.getByRole("button", { name: "Permissions" });
     await expect(permissions).toHaveText(/Full Access/);
     await permissions.click();
-    await page
-      .locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item", { hasText: "View Only" })
-      .click();
+    await page.locator(ui.dropdown.openItem, { hasText: "View Only" }).click();
     await expect(permissions).toHaveText(/View Only/);
     await page.reload();
     await expect(permissions).toHaveText(/View Only/);
@@ -133,9 +132,7 @@ test.describe("A group's access to a data source", () => {
       .filter({ hasText: DATA_SOURCES.postgres })
       .getByRole("button", { name: "Permissions" });
     await permissions.click();
-    await page
-      .locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item", { hasText: "Full Access" })
-      .click();
+    await page.locator(ui.dropdown.openItem, { hasText: "Full Access" }).click();
     await expect(permissions).toHaveText(/Full Access/);
     await expect.poll(async () => (await api.get(`/api/groups/${groupId}/data_sources`))[0].view_only).toBe(false);
 
@@ -144,7 +141,7 @@ test.describe("A group's access to a data source", () => {
     await userPage.goto("/queries/new");
     await expect(userPage.locator('[data-test="QueryEditor"] .ace_content')).toBeVisible();
     await expect(userPage.locator(".query-source-alerts")).toHaveCount(0);
-    await byTest(userPage, "SelectDataSource").locator(".ant-select-selector").click();
+    await byTest(userPage, "SelectDataSource").locator(ui.select.trigger).click();
     await expect(selectOptions(userPage)).toHaveText([new RegExp(DATA_SOURCES.postgres)]);
     await selectOptions(userPage).first().click();
     await setSql(userPage, CHANNEL_SQL);

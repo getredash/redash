@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
@@ -73,7 +74,7 @@ test.describe("A user limited to one view-only data source", () => {
     );
     await expect(alerts).toContainText("Please ask your Redash admin to create one first.");
     // Nothing is selected in the data source selector behind the message
-    await expect(byTest(page, "SelectDataSource").locator(".ant-select-selection-item")).toHaveCount(0);
+    await expect(byTest(page, "SelectDataSource").locator(ui.select.value)).toHaveCount(0);
 
     // The API offers the user exactly one data source, and it is view-only
     const response = await page.request.get("/api/data_sources");

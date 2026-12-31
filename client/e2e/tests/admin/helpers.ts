@@ -1,4 +1,5 @@
 import type { Browser, Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type Guard, type Mail, mailbox, type RedashApi, uniqueName } from "../../support/fixtures";
 
 /** The page shown instead of a page the user may not open. */
@@ -146,7 +147,7 @@ export function menuItem(scope: Page | Locator, name: string | RegExp): Locator 
 
 /** The confirmation dialog (antd `Modal.confirm`) that is open. */
 export function confirmDialog(page: Page): Locator {
-  return page.locator(".ant-modal-confirm");
+  return page.locator(ui.confirm.root);
 }
 
 /** The dialog for picking members or data sources of a group. */
@@ -160,8 +161,8 @@ export async function addToGroup(page: Page, button: RegExp, search: string, ite
   const dialog = selectItemsDialog(page);
   await dialog.locator("input").click();
   await page.keyboard.type(search);
-  await dialog.locator(".ant-modal-body").getByText(item, { exact: true }).first().click();
-  await dialog.locator(".ant-modal-footer .ant-btn-primary").click();
+  await dialog.locator(ui.dialog.body).getByText(item, { exact: true }).first().click();
+  await dialog.locator(ui.dialog.ok).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -173,7 +174,7 @@ export async function addToGroup(page: Page, button: RegExp, search: string, ite
  * `expectNothingFound` to assert that a list is empty.
  */
 export function listRows(scope: Page | Locator): Locator {
-  return scope.locator("table tbody tr.ant-table-row:not(:has(.ant-skeleton))");
+  return scope.locator(`table ${ui.table.row}:not(:has(${ui.skeleton}))`);
 }
 
 /** The name link of each row, in the order shown. */
@@ -204,16 +205,16 @@ export async function searchFor(page: Page, placeholder: string, term: string) {
 /** Clicks a sortable column header. */
 export async function sortBy(page: Page, column: string) {
   await page
-    .locator("thead th.ant-table-column-has-sorters")
+    .locator(ui.table.sortableHeader)
     .filter({ hasText: new RegExp(`^\\s*${column}\\s*$`) })
     .click();
 }
 
 /** Picks a page size in the pager of a list. */
 export async function setPageSize(page: Page, size: number) {
-  await page.locator(".ant-pagination-options .ant-select-selector").click();
+  await page.locator(ui.pagination.pageSizeSelect).click();
   await page
-    .locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option")
+    .locator(ui.select.openOption)
     .filter({ hasText: new RegExp(`^${size} / page`) })
     .click();
 }
@@ -317,7 +318,7 @@ export async function findRow(page: Page, text: string, options: { exact?: boole
     ? listRows(page).filter({ has: page.getByRole("link", { name: text, exact: true }) })
     : listRows(page).filter({ hasText: text });
   await expect(listRows(page).first()).toBeVisible();
-  const first = page.locator(".ant-pagination-item-1:not(.ant-pagination-item-active)");
+  const first = page.locator(ui.pagination.firstUnlessActive);
   if ((await first.count()) > 0) {
     await first.click();
   }
@@ -325,7 +326,7 @@ export async function findRow(page: Page, text: string, options: { exact?: boole
     if ((await row.count()) > 0) {
       return row;
     }
-    const next = page.locator("li.ant-pagination-next:not(.ant-pagination-disabled)");
+    const next = page.locator(ui.pagination.enabledNext);
     if ((await next.count()) === 0) {
       break;
     }

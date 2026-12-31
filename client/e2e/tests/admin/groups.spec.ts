@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
@@ -15,7 +16,7 @@ import {
   uniqueToken,
 } from "./helpers";
 
-const createDialog = (page: Page) => page.locator(".ant-modal").filter({ hasText: "Create a New Group" });
+const createDialog = (page: Page) => page.locator(ui.dialog.root).filter({ hasText: "Create a New Group" });
 const groupTitle = (page: Page) => byTest(page, "Group").locator(".edit-in-place").first();
 
 test.describe("Groups", () => {
@@ -75,7 +76,7 @@ test.describe("Groups", () => {
         (response) => response.json(),
         () => null
       );
-    await createDialog(page).locator(".ant-modal-footer .ant-btn-primary").click();
+    await createDialog(page).locator(ui.dialog.ok).click();
     const created: { id: number } | null = await request;
     if (created) {
       // While the bug exists a nameless group was just created: remove it
@@ -92,7 +93,7 @@ test.describe("Groups", () => {
     const dialog = selectItemsDialog(page);
     const found = dialog.locator(".scrollbox").first();
     const staged = dialog.locator(".scrollbox").nth(1);
-    const save = dialog.locator(".ant-modal-footer .ant-btn-primary");
+    const save = dialog.locator(ui.dialog.ok);
 
     await page.goto(`/groups/${group.id}`);
     await expect(groupTitle(page)).toHaveText(group.name);
@@ -134,7 +135,7 @@ test.describe("Groups", () => {
     await expect(found.locator(".select-items-list")).toHaveCount(1);
     await expect(found.locator(".select-items-list.disabled")).toHaveCount(1);
     await found.locator(".select-items-list .fa-check, .select-items-list [tabindex]").first().hover();
-    await expect(page.locator(".ant-tooltip").filter({ hasText: "Already selected" })).toBeVisible();
+    await expect(page.locator(ui.tooltip.root).filter({ hasText: "Already selected" })).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
 
@@ -169,7 +170,7 @@ test.describe("Groups", () => {
     await retype(page, "E2E");
     await dialog.locator(".scrollbox").first().getByText(DATA_SOURCES.postgres).click();
     await expect(dialog.locator(".scrollbox").nth(1).locator(".select-items-list")).toHaveCount(2);
-    await dialog.locator(".ant-modal-footer .ant-btn-primary").click();
+    await dialog.locator(ui.dialog.ok).click();
     await expect(dialog).toBeHidden();
 
     const row = listRows(page).filter({ hasText: DATA_SOURCES.queryResults });
@@ -182,9 +183,7 @@ test.describe("Groups", () => {
     ]);
 
     await permissions.click();
-    await page
-      .locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item", { hasText: "View Only" })
-      .click();
+    await page.locator(ui.dropdown.openItem, { hasText: "View Only" }).click();
     await expect(permissions).toHaveText(/View Only/);
     await expect.poll(sources).toEqual([
       [DATA_SOURCES.postgres, false],
@@ -194,9 +193,7 @@ test.describe("Groups", () => {
     await expect(permissions).toHaveText(/View Only/);
 
     await permissions.click();
-    await page
-      .locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item", { hasText: "Full Access" })
-      .click();
+    await page.locator(ui.dropdown.openItem, { hasText: "Full Access" }).click();
     await expect(permissions).toHaveText(/Full Access/);
     await expect.poll(sources).toEqual([
       [DATA_SOURCES.postgres, false],
@@ -258,7 +255,7 @@ test.describe("Groups", () => {
       const button = row.getByRole("button", { name: "Delete" });
       await expect(button).toBeDisabled();
       await button.hover({ force: true });
-      await expect(page.locator(".ant-tooltip").filter({ hasText: "Cannot delete built-in group" })).toBeVisible();
+      await expect(page.locator(ui.tooltip.root).filter({ hasText: "Cannot delete built-in group" })).toBeVisible();
 
       await page.goto(`/groups/${group.id}`);
       await expect(groupTitle(page)).toHaveText(builtin);

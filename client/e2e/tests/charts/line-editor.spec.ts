@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { byTest, centerOf, drag } from "../../support/ui";
@@ -67,9 +68,7 @@ test.describe("Chart editor: a line chart on a date axis", () => {
     await openQuery(page, queries.monthly);
     const headers = byTest(page, "TableVisualization").locator("thead th").filter({ hasText: /\S/ });
     await expect(headers).toHaveText(["month", "category", "orders", "revenue", "avg_amount", "err"]);
-    await expect(byTest(page, "TableVisualization").locator("tbody tr.ant-table-row").first()).toContainText(
-      "Hardware"
-    );
+    await expect(byTest(page, "TableVisualization").locator(ui.table.row).first()).toContainText("Hardware");
     await expect(byTest(page, "NewVisualization")).toBeEnabled();
   });
 
@@ -168,8 +167,8 @@ test.describe("Chart editor: a line chart on a date axis", () => {
 
     // Removing its tag removes the trace
     await byTest(page, "Chart.ColumnMapping.y")
-      .locator(".ant-select-selection-item", { hasText: "orders" })
-      .locator(".ant-select-selection-item-remove")
+      .locator(ui.select.value, { hasText: "orders" })
+      .locator(ui.select.valueRemove)
       .click();
     await expectPlot(preview(page), { traces: ["scatter/lines:revenue"] });
 
@@ -179,7 +178,7 @@ test.describe("Chart editor: a line chart on a date axis", () => {
     // Clearing "Group by" with the select's clear button goes back to one trace
     const groupBy = byTest(page, "Chart.ColumnMapping.series");
     await groupBy.hover();
-    await groupBy.locator(".ant-select-clear").click();
+    await groupBy.locator(ui.select.clear).click();
     await expectPlot(preview(page), { traces: ["scatter/lines:revenue"] });
   });
 
@@ -473,7 +472,7 @@ test.describe("Chart editor: a line chart on a date axis", () => {
     await expect(picker.locator(".color-picker-input-swatches > *")).toHaveCount(11);
 
     await picker.locator(".color-picker-input-swatches > *").nth(3).click();
-    await expect(picker.locator(".ant-card-head-title")).toHaveText("#76B7B2");
+    await expect(picker.locator(ui.cardTitle)).toHaveText("#76B7B2");
     await expect.poll(async () => (await plot(preview(page))).legendColors[0]).toBe("rgb(118, 183, 178)");
 
     // A click outside closes the picker
@@ -537,7 +536,7 @@ test.describe("Chart editor: a line chart on a date axis", () => {
     await openQuery(page, queries.monthly);
     const before = (await api.get(`/api/queries/${queries.monthly}`)).visualizations.length;
     await newChart(page);
-    await page.locator(".ant-modal-footer").getByRole("button", { name: "Cancel" }).click();
+    await page.locator(ui.dialog.footer).getByRole("button", { name: "Cancel" }).click();
     await expect(editor(page)).toHaveCount(0);
     expect((await api.get(`/api/queries/${queries.monthly}`)).visualizations.length).toBe(before);
   });

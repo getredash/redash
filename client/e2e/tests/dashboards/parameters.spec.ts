@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { MOD } from "../../support/env";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { byTest, centerOf, pick, retype } from "../../support/ui";
@@ -163,17 +164,17 @@ test.describe("Dashboard parameters", () => {
       ]);
       await byTest(page, "EditParamMappingButton-cat").click();
       const popover = mappingPopover(page);
-      await expect(popover.locator(".ant-radio-wrapper")).toHaveText([
+      await expect(popover.locator(ui.radio.option)).toHaveText([
         "New dashboard parameter",
         "Existing dashboard parameter",
         "Widget parameter",
         "Static value",
       ]);
-      await expect(popover.locator(".ant-radio-wrapper-checked")).toHaveText("New dashboard parameter");
+      await expect(popover.locator(ui.radio.checked)).toHaveText("New dashboard parameter");
       // The dashboard has no parameters yet
-      await expect(popover.locator(".ant-radio-wrapper-disabled")).toHaveText("Existing dashboard parameter");
+      await expect(popover.locator(ui.radio.disabled)).toHaveText("Existing dashboard parameter");
       await byTest(popover, "WidgetParameterOption").click();
-      await popover.locator("button.ant-btn-primary").click();
+      await popover.locator(ui.button.primary).click();
       await expect
         .poll(() => mappingRows(page))
         .toEqual(["min_qty {{ min_qty }} 1 Dashboard min_qty", "cat {{ cat }} Hardware Widget parameter"]);
@@ -188,9 +189,9 @@ test.describe("Dashboard parameters", () => {
       await byTest(page, "EditParamMappingButton-cust").click();
       const popover = mappingPopover(page);
       await byTest(popover, "StaticValueOption").click();
-      await popover.locator("input.ant-input").last().click();
+      await popover.locator(ui.input.text).last().click();
       await retype(page, "customer-01");
-      await popover.locator("button.ant-btn-primary").click();
+      await popover.locator(ui.button.primary).click();
       await expect
         .poll(() => mappingRows(page))
         .toEqual(["min_qty {{ min_qty }} 1 Dashboard min_qty", "cust {{ cust }} customer-01 Static value"]);
@@ -250,7 +251,7 @@ test.describe("Dashboard parameters", () => {
     // Nothing changes until the change is applied; the button counts the changed parameters
     await expect(applyButton(bar)).toContainText("Apply Changes");
     await expect(applyButton(bar)).toHaveAttribute("data-show", "true");
-    await expect(applyButton(bar).locator(".ant-badge-count")).toHaveAttribute("title", "1");
+    await expect(applyButton(bar).locator(ui.badgeCount)).toHaveAttribute("title", "1");
     expect(await data(page, dashboard)).toEqual(initial);
 
     await applyButton(bar).click();
@@ -268,7 +269,7 @@ test.describe("Dashboard parameters", () => {
     const bar = dashboardParameters(page);
     await typeParameter(page, bar, "divisor", 8);
     await typeParameter(page, bar, "min_qty", 5);
-    await expect(applyButton(bar).locator(".ant-badge-count")).toHaveAttribute("title", "2");
+    await expect(applyButton(bar).locator(ui.badgeCount)).toHaveAttribute("title", "2");
 
     await page.keyboard.press(`${MOD}+Enter`);
     await settled(page);
@@ -328,7 +329,7 @@ test.describe("Dashboard parameters", () => {
     await expect.poll(() => data(page, dashboard)).toMatchObject({ customer: BY_CUSTOMER_01[12] });
 
     const menu = await openWidgetMenu(page, widget);
-    await expect(menu.locator(".ant-dropdown-menu-item")).toHaveText([
+    await expect(menu.locator(ui.dropdown.item)).toHaveText([
       "Download as CSV File",
       "Download as TSV File",
       "Download as Excel File",
@@ -337,19 +338,19 @@ test.describe("Dashboard parameters", () => {
       "Remove from Dashboard",
     ]);
     await menu.getByText("Edit Parameters").click();
-    const dialog = page.locator(".ant-modal").filter({ has: page.locator(".parameters-mapping-list") });
+    const dialog = page.locator(ui.dialog.root).filter({ has: page.locator(".parameters-mapping-list") });
     await expect
       .poll(() => mappingRows(page))
       .toEqual(["cust {{ cust }} customer-01 Static value", "min_qty {{ min_qty }} 12 Dashboard min_qty"]);
     await byTest(page, "EditParamMappingButton-cust").click();
     const popover = mappingPopover(page);
-    await expect(popover.locator(".ant-radio-wrapper-checked")).toHaveText("Static value");
+    await expect(popover.locator(ui.radio.checked)).toHaveText("Static value");
     await byTest(popover, "NewDashboardParameterOption").click();
-    await popover.locator("button.ant-btn-primary").click();
+    await popover.locator(ui.button.primary).click();
     await expect
       .poll(() => mappingRows(page))
       .toEqual(["cust {{ cust }} customer-01 Dashboard cust", "min_qty {{ min_qty }} 12 Dashboard min_qty"]);
-    await dialog.locator(".ant-modal-footer button.ant-btn-primary").click();
+    await dialog.locator(ui.dialog.ok).click();
     await expect(dialog).toBeHidden();
     await settled(page);
 

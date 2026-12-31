@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectNotState, expectState, ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { byTest } from "../../support/ui";
@@ -21,7 +22,7 @@ import {
 } from "./helpers";
 
 const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-const listRows = (page: Page) => byTest(page, "DashboardLayoutContent").locator("tbody tr.ant-table-row");
+const listRows = (page: Page) => byTest(page, "DashboardLayoutContent").locator(ui.table.row);
 const listNames = (page: Page) => listRows(page).locator(".table-main-title");
 const searchBox = (page: Page) => page.getByPlaceholder("Search Dashboards...");
 
@@ -95,14 +96,14 @@ test.describe("Dashboards list", () => {
 
   test("a tag in the sidebar filters the list", async ({ page }) => {
     await page.goto("/dashboards");
-    const sidebarTag = page.locator(".tags-list .ant-menu-item").filter({ hasText: tag });
+    const sidebarTag = page.locator(`.tags-list ${ui.menu.item}`).filter({ hasText: tag });
     await sidebarTag.click();
     await expect(listNames(page)).toHaveText([beta.name, alpha.name]);
-    await expect(sidebarTag).toHaveClass(/ant-menu-item-selected/);
+    await expectState(sidebarTag, "menuItemSelected");
 
     // Clicking the only selected tag deselects it: dashboards without the tag are listed again
     await sidebarTag.click();
-    await expect(sidebarTag).not.toHaveClass(/ant-menu-item-selected/);
+    await expectNotState(sidebarTag, "menuItemSelected");
     await searchBox(page).click();
     await page.keyboard.type(marker);
     await expect(listNames(page)).toHaveText([gamma.name, beta.name, alpha.name]);
@@ -154,7 +155,7 @@ test.describe("Dashboard addresses", () => {
     await expect(dashboardTitle(page)).toHaveText(dashboard.name);
     await settled(page);
     await expect(gridItems(page)).toHaveCount(2);
-    await expect(widgetById(page, table).locator("tbody tr.ant-table-row")).toHaveCount(rows);
+    await expect(widgetById(page, table).locator(ui.table.row)).toHaveCount(rows);
     await expect.poll(() => shownParameters(dashboardParameters(page))).toEqual([["rows", String(rows)]]);
   }
 

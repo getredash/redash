@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test } from "../../support/fixtures";
 import { byTest, centerOf, createQueryViaApi, drag } from "../../support/ui";
 import {
@@ -65,7 +66,7 @@ test.describe("Widget sizing and refreshing", () => {
         );
         await openDashboard(page, dashboardId);
         await expect(widgetById(page, widgetId)).toHaveClass(/widget-auto-height-enabled/);
-        await expect(widgetById(page, widgetId).locator("tbody tr.ant-table-row")).toHaveCount(records);
+        await expect(widgetById(page, widgetId).locator(ui.table.row)).toHaveCount(records);
         await expect.poll(async () => (await boxes(page))[widgetId].h).toBe(heightOf(gridRows));
       });
     }
@@ -87,7 +88,7 @@ test.describe("Widget sizing and refreshing", () => {
       const setRows = async (count: number) => {
         await typeParameter(page, widget, "count", count);
         await applyButton(widget).click();
-        await expect(widget.locator("tbody tr.ant-table-row")).toHaveCount(count);
+        await expect(widget.locator(ui.table.row)).toHaveCount(count);
         await settled(page);
       };
 
@@ -153,7 +154,7 @@ test.describe("Widget sizing and refreshing", () => {
       );
       await openDashboard(page, dashboardId);
       const widget = widgetById(page, widgetId);
-      const pager = widget.locator(".ant-pagination-mini");
+      const pager = widget.locator(ui.pagination.small);
       await expect(pager).toBeVisible();
       // It is under the table, and inside the widget
       const [pagerBox, tableBox, widgetBox] = await Promise.all([
@@ -167,7 +168,7 @@ test.describe("Widget sizing and refreshing", () => {
         (widgetBox?.y ?? 0) + (widgetBox?.height ?? 0)
       );
       // The table is cut off by the page size, not by the widget: the pager leads to the rest
-      expect(await widget.locator("tbody tr.ant-table-row").count()).toBeLessThan(50);
+      expect(await widget.locator(ui.table.row).count()).toBeLessThan(50);
     });
   });
   test("the old rows stay on screen while a widget refreshes with a slow query", async ({ page, api }) => {

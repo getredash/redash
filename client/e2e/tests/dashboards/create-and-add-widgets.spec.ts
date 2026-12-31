@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { byTest, createQueryViaApi, retype, selectOptions } from "../../support/ui";
@@ -89,7 +90,7 @@ test.describe("Creating a dashboard and adding widgets", () => {
     const dashboard = await createDashboardViaApi(api, created, "D Add dialog");
     await page.goto(`/dashboards/${dashboard.id}?edit`);
     await byTest(page, "AddWidgetButton").click();
-    const dialog = page.locator(".ant-modal").filter({ has: byTest(page, "AddWidgetDialog") });
+    const dialog = page.locator(ui.dialog.root).filter({ has: byTest(page, "AddWidgetDialog") });
     await dialog.getByPlaceholder("Search a query by name").click();
     await page.keyboard.type(byCategory.name);
     const results = dialog.locator(".query-selector-result");
@@ -99,10 +100,10 @@ test.describe("Creating a dashboard and adding widgets", () => {
     await expect(dialog.getByText("Choose Visualization")).toBeVisible();
     // Which visualization is preselected and the order of the groups follow the order in which the API returns
     // the query's visualizations, which is not fixed: so compare the option list without its order
-    await dialog.locator(".form-group .ant-select").first().click();
-    const dropdown = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
-    await expect(dropdown.locator(".ant-select-item")).toHaveCount(7);
-    const options = await dropdown.locator(".ant-select-item").allInnerTexts();
+    await dialog.locator(`.form-group ${ui.select.root}`).first().click();
+    const dropdown = page.locator(ui.select.openList);
+    await expect(dropdown.locator(ui.select.listItem)).toHaveCount(7);
+    const options = await dropdown.locator(ui.select.listItem).allInnerTexts();
     expect([...options].sort()).toEqual(["CHART", "COUNTER", "TABLE", "Table", VIZ.bar, VIZ.counter, VIZ.pie].sort());
     // Every visualization is listed under the heading of its type
     const under = (heading: string) => {
@@ -114,10 +115,10 @@ test.describe("Creating a dashboard and adding widgets", () => {
     expect(under("CHART")).toEqual([VIZ.bar, VIZ.pie].sort());
     expect(under("COUNTER")).toEqual([VIZ.counter]);
     await selectOptions(page).filter({ hasText: VIZ.pie }).click();
-    await expect(dialog.locator(".form-group .ant-select").first()).toContainText(VIZ.pie);
+    await expect(dialog.locator(`.form-group ${ui.select.root}`).first()).toContainText(VIZ.pie);
 
     // Nothing is added when the dialog is cancelled
-    await dialog.locator(".ant-modal-footer button:not(.ant-btn-primary)").click();
+    await dialog.locator(ui.dialog.cancel).click();
     await expect(dialog).toBeHidden();
     await expect(gridItems(page)).toHaveCount(0);
     expect((await getDashboard(api, dashboard.id)).widgets).toHaveLength(0);
@@ -131,7 +132,7 @@ test.describe("Creating a dashboard and adding widgets", () => {
     });
     await settled(page);
     await expect.poll(() => shownParameters(dashboardParameters(page))).toEqual([["rows", "12"]]);
-    await expect(widgetById(page, id).locator("tbody tr.ant-table-row")).toHaveCount(12);
+    await expect(widgetById(page, id).locator(ui.table.row)).toHaveCount(12);
     const widget = (await getDashboard(api, dashboard.id)).widgets[0];
     expect(widget.options.parameterMappings.rows).toMatchObject({ type: "dashboard-level", mapTo: "rows" });
   });
@@ -167,15 +168,15 @@ test.describe("Creating a dashboard and adding widgets", () => {
     await page.goto(`/dashboards/${dashboard.id}?edit`);
     await expect(widgetById(page, slowWidget).locator(".spinner-container")).toBeVisible();
     await byTest(page, "AddWidgetButton").click();
-    const dialog = page.locator(".ant-modal").filter({ has: byTest(page, "AddWidgetDialog") });
+    const dialog = page.locator(ui.dialog.root).filter({ has: byTest(page, "AddWidgetDialog") });
     await dialog.getByPlaceholder("Search a query by name").fill(byCategory.name);
     await dialog.locator(".query-selector-result").filter({ hasText: byCategory.name }).click();
     await expect(dialog.getByText("Choose Visualization")).toBeVisible();
     // The first widget finishes loading while the dialog is open
-    await expect(widgetById(page, slowWidget).locator("tbody tr.ant-table-row")).toHaveCount(1, { timeout: 30_000 });
+    await expect(widgetById(page, slowWidget).locator(ui.table.row)).toHaveCount(1, { timeout: 30_000 });
 
     const added = page.waitForResponse((r) => /\/api\/widgets$/.test(r.url()) && r.request().method() === "POST");
-    await dialog.locator(".ant-modal-footer button.ant-btn-primary").click();
+    await dialog.locator(ui.dialog.ok).click();
     const { id } = await (await added).json();
     await expect(dialog).toBeHidden();
     expect((await getDashboard(api, dashboard.id)).widgets.map((w) => w.id)).toContain(id);
@@ -210,7 +211,7 @@ test.describe("Creating a dashboard and adding widgets", () => {
         .poll(async () => (await plotData(widgetById(page, pie)))[0]?.x)
         .toEqual(["Hardware", "Services", "Software", "Training"]);
       await expect(counterValue(widgetById(page, counter))).toHaveText("100,671");
-      await expect(widgetById(page, table).locator("tbody tr.ant-table-row")).toHaveCount(12);
+      await expect(widgetById(page, table).locator(ui.table.row)).toHaveCount(12);
       expect((await widgetRows(widgetById(page, table)))[0]).toEqual([
         "1",
         "Hardware",

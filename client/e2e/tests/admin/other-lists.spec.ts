@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectNotState, ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test } from "../../support/fixtures";
 import { byTest, createQueryViaApi } from "../../support/ui";
@@ -71,8 +72,9 @@ test.describe("Dashboards list", () => {
 
     const headers = await page
       .locator("thead th")
-      .evaluateAll((cells) =>
-        cells.map((th) => [(th.textContent || "").trim(), th.classList.contains("ant-table-column-has-sorters")])
+      .evaluateAll(
+        (cells, sortable) => cells.map((th) => [(th.textContent || "").trim(), th.matches(sortable)]),
+        ui.table.sortableHeader
       );
     expect(headers.filter(([title]) => title)).toEqual([
       ["Name", true],
@@ -87,10 +89,10 @@ test.describe("Dashboards list", () => {
     await expectNames(page, byName, { ordered: true });
     await setPageSize(page, 5);
     await expectNames(page, byName.slice(0, 5), { ordered: true });
-    await expect(page.locator(".ant-pagination-item")).toHaveCount(2);
-    await page.locator("li.ant-pagination-next").click();
+    await expect(page.locator(ui.pagination.page)).toHaveCount(2);
+    await page.locator(ui.pagination.next).click();
     await expectNames(page, byName.slice(5), { ordered: true });
-    await page.locator("li.ant-pagination-prev").click();
+    await page.locator(ui.pagination.previous).click();
     await expectNames(page, byName.slice(0, 5), { ordered: true });
   });
 
@@ -114,7 +116,7 @@ test.describe("Dashboards list", () => {
   });
 
   test("the tags sidebar filters by one tag and, with Shift, by two", async ({ page }) => {
-    const tag = (name: string) => page.locator(".tags-list .ant-menu-item").filter({ hasText: name });
+    const tag = (name: string) => page.locator(`.tags-list ${ui.menu.item}`).filter({ hasText: name });
     await page.goto(`/dashboards?q=${token}`);
     await expect(listRows(page)).toHaveCount(7);
     await tag(tagFinance).click();
@@ -274,13 +276,13 @@ test.describe("Alerts list", () => {
   /** Names of this test's alerts in the order shown, collected over all pages of the (client-side) list. */
   const shownAlerts = async (page: Page): Promise<string[]> => {
     const found: string[] = [];
-    const first = page.locator(".ant-pagination-item-1:not(.ant-pagination-item-active)");
+    const first = page.locator(ui.pagination.firstUnlessActive);
     if ((await first.count()) > 0) {
       await first.click();
     }
     for (let pages = 0; pages < 50; pages += 1) {
       found.push(...(await listNames(page)).filter((name) => name.includes(token)));
-      const next = page.locator("li.ant-pagination-next:not(.ant-pagination-disabled)");
+      const next = page.locator(ui.pagination.enabledNext);
       if ((await next.count()) === 0) {
         break;
       }
@@ -339,9 +341,9 @@ test.describe("Alerts list", () => {
     await expect(page).toHaveURL(/\/alerts$/);
 
     for (const column of ["State", "Last Updated At"]) {
-      await expect(page.locator("thead th.ant-table-column-has-sorters", { hasText: column })).toBeVisible();
+      await expect(page.locator(ui.table.sortableHeader, { hasText: column })).toBeVisible();
     }
-    await expect(page.locator("thead th", { hasText: "Created By" })).not.toHaveClass(/ant-table-column-has-sorters/);
+    await expectNotState(page.locator("thead th", { hasText: "Created By" }), "sortable");
   });
 
   test("the name opens the alert", async ({ page }) => {
@@ -351,7 +353,7 @@ test.describe("Alerts list", () => {
     const link = page.locator(`a.table-main-title[href="alerts/${alerts[0].id}"]`);
     for (let pages = 0; pages < 50 && (await link.count()) === 0; pages += 1) {
       const before = await listRows(page).first().innerText();
-      await page.locator("li.ant-pagination-next:not(.ant-pagination-disabled)").click();
+      await page.locator(ui.pagination.enabledNext).click();
       await expect(listRows(page).first()).not.toHaveText(before);
     }
     await link.click();
@@ -369,7 +371,7 @@ test.describe("Groups and data sources lists", () => {
     await page.goto("/groups");
     await expect(byTest(page, "GroupList")).toBeVisible();
     await expect(listRows(page).first()).toBeVisible();
-    await expect(page.locator("thead th.ant-table-column-has-sorters")).toHaveCount(0);
+    await expect(page.locator(ui.table.sortableHeader)).toHaveCount(0);
     await expect(page.getByPlaceholder(/Search/)).toHaveCount(0);
     await expect(page.locator(`a[href="groups/${admin.id}"]`).first()).toBeAttached();
     const row = listRows(page).first();

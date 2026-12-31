@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectState, ui } from "../../support/components";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { byTest, centerOf, createVisualizationViaApi, selectOptions, toast } from "../../support/ui";
 import {
@@ -43,7 +44,7 @@ const CITIES = [
   "Toronto",
 ];
 
-const tabs = (page: Page) => byTest(page, "QueryPageVisualizationTabs").locator(".ant-tabs-tab");
+const tabs = (page: Page) => byTest(page, "QueryPageVisualizationTabs").locator(ui.tabs.tab);
 
 test.describe("Charts with many series; editing, renaming and deleting a chart", () => {
   let queries: { cities: number; manySeries: number; boxnum: number; channel: number };
@@ -230,7 +231,7 @@ test.describe("Charts with many series; editing, renaming and deleting a chart",
     await expect(byTest(page, "Chart.ColumnMapping.y")).toContainText("revenue");
     await expect(byTest(page, "Chart.ColumnMapping.series")).toContainText("city");
     // The type of an existing visualization cannot be changed
-    await expect(byTest(page, "VisualizationType")).toHaveClass(/ant-select-disabled/);
+    await expectState(byTest(page, "VisualizationType"), "selectDisabled");
     await expectPlot(preview(page), { lines: 12, legend: CITIES });
 
     await chartType(page, "area");
@@ -271,8 +272,8 @@ test.describe("Charts with many series; editing, renaming and deleting a chart",
     await editVisualization(page);
     await chartType(page, "scatter");
     await expectPlot(preview(page), { lines: 0 });
-    await page.locator(".ant-modal-footer").getByRole("button", { name: "Cancel" }).click();
-    const confirm = page.locator(".ant-modal-confirm");
+    await page.locator(ui.dialog.footer).getByRole("button", { name: "Cancel" }).click();
+    const confirm = page.locator(ui.confirm.root);
     await expect(confirm).toContainText("Are you sure you want to close the editor without saving?");
 
     // "No" keeps the editor open with the change
@@ -281,17 +282,17 @@ test.describe("Charts with many series; editing, renaming and deleting a chart",
     await expect(editor(page)).toBeVisible();
     await expect(byTest(page, "Chart.GlobalSeriesType")).toContainText("Scatter");
 
-    await page.locator(".ant-modal-footer").getByRole("button", { name: "Cancel" }).click();
-    await page.locator(".ant-modal-confirm").getByRole("button", { name: "Yes" }).click();
+    await page.locator(ui.dialog.footer).getByRole("button", { name: "Cancel" }).click();
+    await page.locator(ui.confirm.root).getByRole("button", { name: "Yes" }).click();
     await expect(editor(page)).toHaveCount(0);
     await expectPlot(pageChart(page), { lines: 12 });
     expect((await savedOptions(api, queries.cities, id)).globalSeriesType).toBe("line");
 
     // Without changes the X closes the editor directly
     await editVisualization(page);
-    await page.locator(".ant-modal-close").click();
+    await page.locator(ui.dialog.close).click();
     await expect(editor(page)).toHaveCount(0);
-    await expect(page.locator(".ant-modal-confirm")).toHaveCount(0);
+    await expect(page.locator(ui.confirm.root)).toHaveCount(0);
   });
 
   test("switching between the Table and chart tabs keeps every chart at full size", async ({ page, api, seed }) => {
@@ -357,7 +358,7 @@ test.describe("Charts with many series; editing, renaming and deleting a chart",
 
     // Cancel keeps it
     await tab.locator(".delete-visualization-button").click();
-    const confirm = page.locator(".ant-modal-confirm");
+    const confirm = page.locator(ui.confirm.root);
     await expect(confirm).toContainText("Delete Visualization");
     await expect(confirm).toContainText("Are you sure you want to delete this visualization?");
     await confirm.getByRole("button", { name: "Cancel" }).click();
@@ -368,7 +369,7 @@ test.describe("Charts with many series; editing, renaming and deleting a chart",
     const deleted = page.waitForResponse(
       (r) => r.url().endsWith(`/api/visualizations/${id}`) && r.request().method() === "DELETE"
     );
-    await page.locator(".ant-modal-confirm").getByRole("button", { name: "Delete" }).click();
+    await page.locator(ui.confirm.root).getByRole("button", { name: "Delete" }).click();
     expect((await deleted).status()).toBe(200);
     await expect(tab).toHaveCount(0);
     const query = await api.get(`/api/queries/${queries.cities}`);
@@ -378,7 +379,7 @@ test.describe("Charts with many series; editing, renaming and deleting a chart",
   test("the deprecated Boxplot type is not offered for new visualizations", async ({ page }) => {
     await openQuery(page, queries.boxnum);
     await newChart(page);
-    await byTest(page, "VisualizationType").locator(".ant-select-selector").click();
+    await byTest(page, "VisualizationType").locator(ui.select.trigger).click();
     await expect(selectOptions(page).first()).toBeVisible();
     // The list is short enough to be rendered completely
     const types = (await selectOptions(page).allInnerTexts()).map((type) => type.trim());
@@ -406,7 +407,7 @@ test.describe("Charts with many series; editing, renaming and deleting a chart",
 
     await editVisualization(page);
     await expect(byTest(page, "VisualizationType")).toContainText("Boxplot (Deprecated)");
-    await expect(byTest(page, "VisualizationType")).toHaveClass(/ant-select-disabled/);
+    await expectState(byTest(page, "VisualizationType"), "selectDisabled");
     await setInput(page, "BoxPlot.XAxisLabel", "Measure");
     const previewTexts = byTest(page, "VisualizationPreview").locator("svg text");
     await expect(previewTexts.filter({ hasText: /^Measure$/ })).toHaveCount(1);

@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, test } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { lastRefreshRun, serverTime, waitForJob } from "./helpers";
@@ -28,7 +29,7 @@ test.describe("Periodic jobs", () => {
     // Requests are noted in Redis; the job copies them to the user every minute
     const before = await serverTime(api, seed.dataSources.postgres);
     await page.goto("/queries");
-    await expect(page.locator(".page-queries-list, .ant-table, .empty-state").first()).toBeVisible();
+    await expect(page.locator(`.page-queries-list, ${ui.table.root}, .empty-state`).first()).toBeVisible();
     await expect
       .poll(async () => new Date((await api.get(`/api/users/${seed.adminId}`)).active_at).getTime(), {
         timeout: 120_000,

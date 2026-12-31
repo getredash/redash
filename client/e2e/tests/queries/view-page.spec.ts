@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, getSql } from "../../support/ui";
 import { editor, MOD, openQuerySource, resultRows, waitUntilRunIsOver } from "./helpers";
@@ -40,7 +41,7 @@ test.describe("Query view page", () => {
     // Refresh runs the query again
     await refreshButton(page).hover();
     await expect(refreshButton(page)).toHaveText(/Refresh/);
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toHaveText(/^(Cmd|Ctrl) \+ Enter$/);
+    await expect(page.locator(ui.tooltip.open)).toHaveText(/^(Cmd|Ctrl) \+ Enter$/);
     await refreshButton(page).click();
     const refreshed = await newRow(page, inEditor);
     expect(refreshed[2]).toBe("600");

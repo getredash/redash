@@ -1,3 +1,4 @@
+import { expectState, ui } from "../../support/components";
 import { MOD } from "../../support/env";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, selectOptions } from "../../support/ui";
@@ -53,7 +54,7 @@ async function createSources(api: RedashApi, dataSourceId: number) {
 }
 
 const selected = (page: Parameters<typeof valueInput>[0], name: string) =>
-  valueInput(page, name).locator(".ant-select-selection-item");
+  valueInput(page, name).locator(ui.select.value);
 
 test.describe("Query based dropdown list", () => {
   test("the settings dialog searches for the source query and the parameters take their values from it", async ({
@@ -84,12 +85,10 @@ test.describe("Query based dropdown list", () => {
       await chooseType(page, "Query Based Dropdown List");
       // Nothing can be confirmed before a query is chosen
       await expect(byTest(page, "SaveParameterSettings")).toBeDisabled();
-      await byTest(dialog(page), "QuerySelector").locator(".ant-select-selector").click();
+      await byTest(dialog(page), "QuerySelector").locator(ui.select.trigger).click();
       await page.keyboard.type(sourceNames[key]);
       await byTest(page, `QueryId${sources[key]}`).click();
-      await expect(byTest(dialog(page), "QuerySelector").locator(".ant-select-selection-item")).toContainText(
-        sourceNames[key]
-      );
+      await expect(byTest(dialog(page), "QuerySelector").locator(ui.select.value)).toContainText(sourceNames[key]);
       await expect(byTest(page, "SaveParameterSettings")).toBeEnabled();
       if (multiple) {
         await allowMultiple(page, "Single Quotation Mark");
@@ -179,7 +178,7 @@ test.describe("Query based dropdown list", () => {
     await page.keyboard.type("ber");
     await expect(selectOptions(page)).toHaveText(["Berlin"]);
     // Enter chooses the highlighted option; the highlight is set a render after the list is filtered
-    await expect(selectOptions(page)).toHaveClass(/ant-select-item-option-active/);
+    await expectState(selectOptions(page), "optionHighlighted");
     await page.keyboard.press("Enter");
     await expect(selected(page, "city")).toHaveText("Berlin");
     await page.keyboard.press(`${MOD}+Enter`);
@@ -205,7 +204,7 @@ test.describe("Query based dropdown list", () => {
     await expectRows(page, [{ cust: "1" }]);
 
     await openDropdown(page, "cust");
-    const list = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
+    const list = page.locator(ui.select.openList);
     // Only the visible part of the 600 options is in the page
     await expect(selectOptions(page).first()).toHaveText("Customer 0001");
     expect(await selectOptions(page).count()).toBeLessThan(30);
@@ -230,7 +229,7 @@ test.describe("Query based dropdown list", () => {
     await expectRows(page, [{ cust: "457" }]);
 
     // A search without a match shows no list at all, and the value stays
-    await valueInput(page, "cust").locator(".ant-select-selector").click();
+    await valueInput(page, "cust").locator(ui.select.trigger).click();
     await expect(list).toBeVisible();
     await page.keyboard.type("zzz");
     await expect(list).toHaveCount(0);

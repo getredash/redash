@@ -1,5 +1,6 @@
 import fs from "fs";
 import type { Download, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, type RedashApi, test } from "../../support/fixtures";
 import { backendUpgradeIssue } from "../../support/known-issues";
 import {
@@ -66,7 +67,7 @@ test.describe("Dashboard widget menu", () => {
 
   async function download(page: Page, widgetId: number, kind: "CSV" | "TSV" | "Excel"): Promise<Download> {
     const widget = widgetById(page, widgetId);
-    await expect(widget.locator("tbody tr.ant-table-row")).toHaveCount(12);
+    await expect(widget.locator(ui.table.row)).toHaveCount(12);
     const menu = await openWidgetMenu(page, widget);
     const [file] = await Promise.all([
       page.waitForEvent("download"),
@@ -83,7 +84,7 @@ test.describe("Dashboard widget menu", () => {
   }) => {
     const dashboard = await makeDashboard(api);
     await openDashboard(page, dashboard.id);
-    const items = (await openWidgetMenu(page, widgetById(page, dashboard.table))).locator(".ant-dropdown-menu-item");
+    const items = (await openWidgetMenu(page, widgetById(page, dashboard.table))).locator(ui.dropdown.item);
     await expect(items).toHaveText([
       "Download as CSV File",
       "Download as TSV File",
@@ -95,9 +96,7 @@ test.describe("Dashboard widget menu", () => {
     await page.keyboard.press("Escape");
 
     // A widget of a query without parameters has no Edit Parameters
-    const counterItems = (await openWidgetMenu(page, widgetById(page, dashboard.counter))).locator(
-      ".ant-dropdown-menu-item"
-    );
+    const counterItems = (await openWidgetMenu(page, widgetById(page, dashboard.counter))).locator(ui.dropdown.item);
     await expect(counterItems).toHaveText([
       "Download as CSV File",
       "Download as TSV File",
@@ -163,7 +162,7 @@ test.describe("Dashboard widget menu", () => {
     const dashboard = await makeDashboard(api);
     await openDashboard(page, dashboard.id, "?p_rows=7");
     const widget = widgetById(page, dashboard.table);
-    await expect(widget.locator("tbody tr.ant-table-row")).toHaveCount(7);
+    await expect(widget.locator(ui.table.row)).toHaveCount(7);
 
     const menu = await openWidgetMenu(page, widget);
     await menu.getByText("View Query").click();
@@ -178,7 +177,7 @@ test.describe("Dashboard widget menu", () => {
     const widget = widgetById(page, dashboard.counter);
 
     await (await openWidgetMenu(page, widget)).getByText("Remove from Dashboard").click();
-    await expect(confirmDialog(page).locator(".ant-modal-confirm-title")).toHaveText("Delete Widget");
+    await expect(confirmDialog(page).locator(ui.confirm.title)).toHaveText("Delete Widget");
     await confirmDialog(page).getByRole("button", { name: "Cancel" }).click();
     await expect(confirmDialog(page)).toBeHidden();
     await expect(widget).toBeVisible();

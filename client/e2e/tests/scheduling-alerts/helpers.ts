@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { INTERNAL } from "../../support/env";
 import { expect, type RedashApi, uniqueName } from "../../support/fixtures";
 import { byTest, pick, selectOptions } from "../../support/ui";
@@ -212,24 +213,24 @@ export async function lastRefreshRun(api: RedashApi): Promise<{ at: number; quer
 // ---------- the Refresh Schedule dialog ----------
 
 export const scheduleLink = (page: Page) => byTest(page, "EditSchedule").first();
-export const scheduleDialog = (page: Page) => page.locator(".ant-modal.schedule");
+export const scheduleDialog = (page: Page) => page.locator(`${ui.dialog.root}.schedule`);
 
 export async function openScheduleDialog(page: Page): Promise<Locator> {
   await scheduleLink(page).click();
   const dialog = scheduleDialog(page);
-  await expect(dialog.locator(".ant-modal-title")).toHaveText("Refresh Schedule");
+  await expect(dialog.locator(ui.dialog.title)).toHaveText("Refresh Schedule");
   return dialog;
 }
 
-export const intervalSelect = (dialog: Locator) => dialog.locator('[data-testid="interval"] .ant-select');
+export const intervalSelect = (dialog: Locator) => dialog.locator(`[data-testid="interval"] ${ui.select.root}`);
 
 /**
  * Picks an interval in the open dialog. The list is long and virtual (only the rows in view exist), so this
  * turns the mouse wheel over it until the option shows up, as a user would scroll.
  */
 export async function pickInterval(page: Page, dialog: Locator, label: string) {
-  await intervalSelect(dialog).locator(".ant-select-selector").click();
-  const dropdown = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
+  await intervalSelect(dialog).locator(ui.select.trigger).click();
+  const dropdown = page.locator(ui.select.openList);
   await expect(dropdown).toBeVisible();
   const option = selectOptions(page).filter({ hasText: new RegExp(`^${label}$`) });
   const box = await dropdown.boundingBox();
@@ -247,24 +248,24 @@ export async function pickInterval(page: Page, dialog: Locator, label: string) {
   }
   await option.click();
   await expect(dropdown).toBeHidden();
-  await expect(intervalSelect(dialog).locator(".ant-select-selection-item")).toHaveText(label);
+  await expect(intervalSelect(dialog).locator(ui.select.value)).toHaveText(label);
 }
 
 /** Chooses hour and minute in the dialog's time picker. */
 export async function pickTime(page: Page, dialog: Locator, hour: string, minute: string) {
-  await dialog.locator('[data-testid="time"] .ant-picker').click();
-  const panel = page.locator(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden)");
-  const columns = panel.locator(".ant-picker-time-panel-column");
+  await dialog.locator(`[data-testid="time"] ${ui.datePicker.root}`).click();
+  const panel = page.locator(ui.datePicker.openPopup);
+  const columns = panel.locator(ui.datePicker.timeColumn);
   await columns.nth(0).locator("li").filter({ hasText: hour }).click();
   await columns.nth(1).locator("li").filter({ hasText: minute }).click();
-  await panel.locator(".ant-picker-ok button").click();
+  await panel.locator(ui.datePicker.ok).click();
   await expect(panel).toBeHidden();
   await expect(dialog.locator('[data-testid="time"] input')).toHaveValue(`${hour}:${minute}`);
 }
 
 /** Presses OK and waits until the dialog is gone. */
 export async function confirmSchedule(page: Page, dialog: Locator) {
-  await dialog.locator(".ant-modal-footer .ant-btn-primary").click();
+  await dialog.locator(ui.dialog.ok).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -273,7 +274,7 @@ export async function scheduleTooltip(page: Page): Promise<Locator> {
   // Leave and come back, so the tooltip is the one for the current text
   await page.mouse.move(0, 0);
   await scheduleLink(page).hover();
-  return page.locator(".ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-inner");
+  return page.locator(ui.tooltip.openText);
 }
 
 /** What the browser shows for a time of day stored in UTC ("11:35" -> "14:35" in Asia/Jerusalem summer time). */
@@ -299,8 +300,9 @@ export async function browserTimeToUtc(page: Page, local: string): Promise<strin
 // ---------- alert pages ----------
 
 /** The n-th dropdown of "Trigger when": 0 selector, 1 value column, 2 condition. */
-export const criteriaSelect = (page: Page, index: number) => byTest(page, "Criteria").locator(".ant-select").nth(index);
-export const criteriaHint = (page: Page) => byTest(page, "Criteria").locator(".ant-form-item-explain");
+export const criteriaSelect = (page: Page, index: number) =>
+  byTest(page, "Criteria").locator(ui.select.root).nth(index);
+export const criteriaHint = (page: Page) => byTest(page, "Criteria").locator(ui.form.hint);
 export const threshold = (page: Page) => page.locator("#threshold-criterion");
 /** The values of "Trigger when" in view mode: selector, value column, condition, threshold. */
 export const criteriaShown = (page: Page) => byTest(page, "Criteria").locator(".criteria-disabled-input");
@@ -328,7 +330,7 @@ export async function saveAlert(page: Page) {
 export async function alertMenu(page: Page, item: string) {
   await page.getByRole("button", { name: "More actions" }).click();
   await page
-    .locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item")
+    .locator(ui.dropdown.openItem)
     .filter({ hasText: new RegExp(`^\\s*${item}\\s*$`) })
     .click();
 }

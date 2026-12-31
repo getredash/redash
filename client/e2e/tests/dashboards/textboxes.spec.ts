@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test } from "../../support/fixtures";
 import { knownIssue } from "../../support/known-issues";
 import { byTest, centerOf, drag, retype } from "../../support/ui";
@@ -86,14 +87,14 @@ async function openForEditing(page: Page, dashboardId: number) {
 async function addTextbox(page: Page, text: string, beforeAdd?: (dialog: Locator) => Promise<void>) {
   await byTest(page, "AddTextboxButton").click();
   const dialog = textboxDialog(page);
-  await expect(dialog.locator(".ant-modal-title")).toHaveText("Add Textbox");
+  await expect(dialog.locator(ui.dialog.title)).toHaveText("Add Textbox");
   await dialog.locator("textarea").click();
   await page.keyboard.type(text);
   if (beforeAdd) {
     await beforeAdd(dialog);
   }
   const saved = page.waitForResponse((r) => /\/api\/widgets$/.test(r.url()) && r.request().method() === "POST");
-  await dialog.locator(".ant-modal-footer button.ant-btn-primary").click();
+  await dialog.locator(ui.dialog.ok).click();
   const { id } = await (await saved).json();
   await expect(dialog).toBeHidden();
   await expect(widgetById(page, id)).toBeVisible();
@@ -160,14 +161,14 @@ test.describe("Dashboard text boxes", () => {
     const menu = await openWidgetMenu(page, widget);
     await menu.getByText("Edit", { exact: true }).click();
     const dialog = textboxDialog(page);
-    await expect(dialog.locator(".ant-modal-title")).toHaveText("Edit Textbox");
+    await expect(dialog.locator(ui.dialog.title)).toHaveText("Edit Textbox");
     await expect(dialog.locator("textarea")).toHaveValue(MARKDOWN);
     expect(await structure(dialog.locator(".preview.markdown"))).toEqual(RENDERED);
 
     const edited = "### D edited textbox\n\nSecond version with `code` and **bold**.";
     await dialog.locator("textarea").click();
     await retype(page, edited);
-    await dialog.locator(".ant-modal-footer button.ant-btn-primary").click();
+    await dialog.locator(ui.dialog.ok).click();
     await expect(dialog).toBeHidden();
 
     const check = async () => {
@@ -190,7 +191,7 @@ test.describe("Dashboard text boxes", () => {
     await page.goto(`/dashboards/${dashboard.id}`);
     const widget = widgetById(page, id);
     const dialog = textboxDialog(page);
-    const cancel = dialog.locator(".ant-modal-footer button:not(.ant-btn-primary)");
+    const cancel = dialog.locator(ui.dialog.cancel);
 
     // Without changes the dialog just closes
     await (await openWidgetMenu(page, widget)).getByText("Edit", { exact: true }).click();
@@ -203,8 +204,8 @@ test.describe("Dashboard text boxes", () => {
     await dialog.locator("textarea").click();
     await retype(page, "D changed but not saved");
     await cancel.click();
-    await expect(confirmDialog(page).locator(".ant-modal-confirm-title")).toHaveText("Quit editing?");
-    await expect(confirmDialog(page).locator(".ant-modal-confirm-content")).toHaveText(
+    await expect(confirmDialog(page).locator(ui.confirm.title)).toHaveText("Quit editing?");
+    await expect(confirmDialog(page).locator(ui.confirm.content)).toHaveText(
       "Changes you made so far will not be saved. Are you sure?"
     );
 
@@ -234,8 +235,8 @@ test.describe("Dashboard text boxes", () => {
     await expect(textboxes(page)).toHaveCount(2);
 
     await byTest(widgetById(page, victim), "WidgetDeleteButton").click();
-    await expect(confirmDialog(page).locator(".ant-modal-confirm-title")).toHaveText("Delete Widget");
-    await expect(confirmDialog(page).locator(".ant-modal-confirm-content")).toHaveText(
+    await expect(confirmDialog(page).locator(ui.confirm.title)).toHaveText("Delete Widget");
+    await expect(confirmDialog(page).locator(ui.confirm.content)).toHaveText(
       "Are you sure you want to remove this widget from the dashboard?"
     );
     // Cancel keeps it

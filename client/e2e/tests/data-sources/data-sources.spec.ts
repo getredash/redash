@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { INTERNAL } from "../../support/env";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, dismissToasts, toast } from "../../support/ui";
@@ -120,9 +121,9 @@ test.describe("Data sources", () => {
     const name = uniqueName("DS SQLite");
     await createDataSource(page, "sqlite", "sqlite", name, { "Database Path": "/tmp/e2e-scratch.db" });
     await page.getByRole("button", { name: "Delete" }).click();
-    const confirm = page.locator(".ant-modal-confirm");
+    const confirm = page.locator(ui.confirm.root);
     await expect(confirm).toContainText("Are you sure you want to delete this data source?");
-    await confirm.locator(".ant-btn-dangerous, .ant-btn-danger, .ant-btn-primary").first().click();
+    await confirm.locator(ui.button.primaryOrDanger).first().click();
     await expect(page).toHaveURL(/\/data_sources$/);
     await expect(byTest(page, "CardsList")).toBeVisible();
     await expect(byTest(page, "CardsList").getByText(name)).toHaveCount(0);

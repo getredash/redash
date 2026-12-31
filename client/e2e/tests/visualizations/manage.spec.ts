@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectState, ui } from "../../support/components";
 import { expect, type RedashApi, test, uniqueName } from "../../support/fixtures";
 import { byTest, createVisualizationViaApi, dismissToasts, toast } from "../../support/ui";
 import {
@@ -32,7 +33,7 @@ from orders o join cities c on c.id = o.city_id group by 1, 2, 3, 4, 5, 6, 7`;
 
 const counterValue = (page: Page) => activePane(page).locator(".counter-visualization-value");
 const counterLabel = (page: Page) => activePane(page).locator(".counter-visualization-label");
-const confirm = (page: Page) => page.locator(".ant-modal-confirm");
+const confirm = (page: Page) => page.locator(ui.confirm.root);
 
 test.describe("Editing, renaming and deleting visualizations", () => {
   let queryId: number;
@@ -54,7 +55,7 @@ test.describe("Editing, renaming and deleting visualizations", () => {
 
     await editVisualization(page);
     // The type cannot be changed any more
-    await expect(byTest(page, "VisualizationType")).toHaveClass(/ant-select-disabled/);
+    await expectState(byTest(page, "VisualizationType"), "selectDisabled");
     await expect(byTest(page, "VisualizationName")).toHaveValue("Orders");
     await typeIn(page, "Counter.General.ValueRowNumber", "2");
     await typeIn(page, "Counter.General.Label", "Services orders");
@@ -94,7 +95,7 @@ test.describe("Editing, renaming and deleting visualizations", () => {
     await editVisualization(page);
     await typeIn(page, "Counter.General.Label", "should not be saved");
     await expect(dialog(page).locator(".counter-visualization-label")).toHaveText("should not be saved");
-    const cancel = dialog(page).locator(".ant-modal-footer .ant-btn:not(.ant-btn-primary)");
+    const cancel = dialog(page).locator(ui.dialog.cancel);
 
     await cancel.click();
     await expect(confirm(page)).toContainText("Are you sure you want to close the editor without saving?");
@@ -115,7 +116,7 @@ test.describe("Editing, renaming and deleting visualizations", () => {
   test("an unchanged editor closes without asking", async ({ page }) => {
     await openViewPage(page, queryId, counterId);
     await editVisualization(page);
-    await dialog(page).locator(".ant-modal-footer .ant-btn:not(.ant-btn-primary)").click();
+    await dialog(page).locator(ui.dialog.cancel).click();
     await expect(editor(page)).toHaveCount(0);
     await expect(confirm(page)).toHaveCount(0);
   });
@@ -139,9 +140,9 @@ test.describe("Editing, renaming and deleting visualizations", () => {
     await expect(tab).toHaveCount(0);
     await expect.poll(async () => (await savedVisualizations(api, queryId)).map((v) => v.type)).toEqual(["TABLE"]);
     // The remaining table is shown, and it cannot be deleted
-    await expect(tabs(page).locator(".ant-tabs-tab-active")).toHaveText("Table");
+    await expect(tabs(page).locator(ui.tabs.activeTab)).toHaveText("Table");
     await expect(byTest(activePane(page), "TableVisualization")).toBeVisible();
-    await expect(tabs(page).locator(".ant-tabs-tab").first().locator(".delete-visualization-button")).toHaveCount(0);
+    await expect(tabs(page).locator(ui.tabs.tab).first().locator(".delete-visualization-button")).toHaveCount(0);
     await dismissToasts(page);
   });
 });
@@ -279,7 +280,7 @@ test.describe("Switching between visualization tabs", () => {
       const { selector } = TYPES.find((entry) => entry.type === type) as (typeof TYPES)[number];
       await page.goto(`/queries/${queryId}#${ids[type]}`);
       await page.reload();
-      await expect(tabs(page).locator(".ant-tabs-tab-active")).toHaveText(`All ${type}`, { timeout: 30_000 });
+      await expect(tabs(page).locator(ui.tabs.activeTab)).toHaveText(`All ${type}`, { timeout: 30_000 });
       const content = activePane(page).locator(selector).first();
       await expect(content).toBeVisible();
       await expect.poll(async () => (await content.boundingBox())?.height ?? 0, { message: type }).toBeGreaterThan(350);

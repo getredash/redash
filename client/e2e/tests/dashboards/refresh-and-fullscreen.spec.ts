@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectNotState, expectState, ui } from "../../support/components";
 import { expect, type RedashApi, test } from "../../support/fixtures";
 import { byTest } from "../../support/ui";
 import {
@@ -139,7 +140,7 @@ test.describe("Dashboard refresh and fullscreen", () => {
       .filter({ hasText: /^5 minutes$/ })
       .click();
     await expect(refreshButton(page)).toHaveText("5 minutes");
-    await expect(refreshButton(page)).toHaveClass(/ant-btn-primary/);
+    await expectState(refreshButton(page), "buttonPrimary");
     await expect(page).toHaveURL(/[?&]refresh=300(&|$)/);
     // Choosing an interval refreshes right away
     await settled(page);
@@ -147,12 +148,12 @@ test.describe("Dashboard refresh and fullscreen", () => {
     expect(refreshes.take()).toEqual(allQueries());
 
     await refreshButton(page).hover();
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toHaveText("Auto Refreshing every 5 minutes");
+    await expect(page.locator(ui.tooltip.open)).toHaveText("Auto Refreshing every 5 minutes");
 
     await refreshIntervalButton(page).click();
     await openMenu(page).locator("li").filter({ hasText: "Disable auto refresh" }).click();
     await expect(refreshButton(page)).toHaveText("Refresh");
-    await expect(refreshButton(page)).not.toHaveClass(/ant-btn-primary/);
+    await expectNotState(refreshButton(page), "buttonPrimary");
     await expect(page).not.toHaveURL(/refresh=/);
   });
 
@@ -204,7 +205,7 @@ test.describe("Dashboard refresh and fullscreen", () => {
     const refreshes = watchRefreshes(page);
     await openDashboard(page, dashboard.id, "?refresh=60");
     await expect(refreshButton(page)).toHaveText("1 minute");
-    await expect(refreshButton(page)).toHaveClass(/ant-btn-primary/);
+    await expectState(refreshButton(page), "buttonPrimary");
     refreshes.take();
 
     await expect.poll(() => refreshes.requests.length, { message: "automatic refresh", timeout: 80_000 }).toBe(3);
@@ -226,7 +227,7 @@ test.describe("Dashboard refresh and fullscreen", () => {
   }) => {
     const dashboard = await makeDashboard(api);
     await openDashboard(page, dashboard.id);
-    const navbar = page.locator(".desktop-navbar");
+    const navbar = page.locator(ui.navbar.root);
     const gridWidth = async () => Math.round((await grid(page).boundingBox())?.width || 0);
     await expect(navbar).toBeVisible();
     const normalWidth = await gridWidth();
@@ -236,7 +237,7 @@ test.describe("Dashboard refresh and fullscreen", () => {
     await expect(page).toHaveURL(/[?&]fullscreen(&|$)/);
     await expect(navbar).toBeHidden();
     await expect(page.locator("body")).toHaveClass(/headless/);
-    await expect(fullscreenButton(page)).toHaveClass(/ant-btn-primary/);
+    await expectState(fullscreenButton(page), "buttonPrimary");
     await expect.poll(gridWidth).toBe(1440);
     await expect(gridItems(page)).toHaveCount(3);
     expect(overlaps(await stableBoxes(page))).toEqual([]);

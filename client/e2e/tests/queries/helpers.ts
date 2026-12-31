@@ -1,5 +1,6 @@
 import zlib from "zlib";
 import type { Locator, Page, Request } from "@playwright/test";
+import { ui } from "../../support/components";
 import { MOD } from "../../support/env";
 import { expect, type RedashApi } from "../../support/fixtures";
 import { byTest, selectDataSource } from "../../support/ui";
@@ -21,8 +22,7 @@ export const schemaTables = (page: Page) => page.locator(".schema-list-item .tab
 export const schemaColumns = (page: Page) => page.locator(".table-open-item");
 export const autocompletePopup = (page: Page) => page.locator(".ace_autocomplete");
 export const autocompleteEntries = (page: Page) => page.locator(".ace_autocomplete .ace_line");
-export const openMenuItems = (page: Page) =>
-  page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item");
+export const openMenuItems = (page: Page) => page.locator(ui.dropdown.openItem);
 
 /** Texts of the elements, with whitespace collapsed. */
 export async function texts(locator: Locator): Promise<string[]> {
@@ -165,7 +165,7 @@ export async function run(page: Page, trigger?: () => Promise<unknown>, timeout 
 
 /** Rows of the result table on the page, as arrays of cell texts (without the table's empty spacer column). */
 export async function resultRows(scope: Page | Locator): Promise<string[][]> {
-  const rows = byTest(scope, "TableVisualization").first().locator("tbody tr.ant-table-row");
+  const rows = byTest(scope, "TableVisualization").first().locator(ui.table.row);
   return rows.evaluateAll((trs) =>
     trs.map((tr) =>
       Array.from(tr.querySelectorAll("td:not(.table-visualization-spacer)")).map((td) => (td.textContent || "").trim())

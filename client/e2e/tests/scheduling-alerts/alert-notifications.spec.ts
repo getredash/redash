@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { ADMIN } from "../../support/env";
 import { expect, type Mail, mailbox, type RedashApi, test, uniqueName, webhooks } from "../../support/fixtures";
 import { createQueryViaApi, dismissToasts, toast } from "../../support/ui";
@@ -260,7 +261,7 @@ test.describe("Alert notifications", () => {
     await expect.poll(rig.state).toBe("triggered");
     await page.reload();
     await expect(alertState(page).locator(".alert-state-indicator")).toHaveText("Status: triggered");
-    await expect(page.locator(".ant-alert").filter({ hasText: "Notifications are muted" })).toBeVisible();
+    await expect(page.locator(ui.alert).filter({ hasText: "Notifications are muted" })).toBeVisible();
     await rig.setAndRefresh(5, "low");
     await expect.poll(rig.state).toBe("ok");
 

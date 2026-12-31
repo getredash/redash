@@ -1,3 +1,4 @@
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, retype } from "../../support/ui";
 import {
@@ -54,7 +55,7 @@ test.describe("Text Pattern parameter", () => {
     await typeValue(page, "cc", "FR");
     await expectPending(page, 1);
     await field(page, "cc").hover();
-    await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toHaveText(`Regex to match: ${PATTERN}`);
+    await expect(page.locator(ui.tooltip.open)).toHaveText(`Regex to match: ${PATTERN}`);
     await apply(page);
     await expectRows(page, [{ name: "Paris", country_code: "FR" }]);
     await expect(page).toHaveURL(/[?&]p_cc=FR(&|$)/);
@@ -81,9 +82,7 @@ test.describe("Text Pattern parameter", () => {
     await expectRows(page, [{ name: "Tokyo", country_code: "JP" }]);
 
     await openSettings(page, "cc");
-    await expect(byTest(dialog(page), "ParameterTypeSelect").locator(".ant-select-selection-item")).toHaveText(
-      "Text Pattern"
-    );
+    await expect(byTest(dialog(page), "ParameterTypeSelect").locator(ui.select.value)).toHaveText("Text Pattern");
     await expect(byTest(page, "RegexPatternInput")).toHaveValue(PATTERN);
   });
 });

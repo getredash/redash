@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { backendUpgradeIssue } from "../../support/known-issues";
 import { createQueryViaApi } from "../../support/ui";
@@ -55,7 +56,7 @@ test.describe("Query API key", () => {
     // copy again until our text is what is on it
     await expect(async () => {
       await dialog(page).locator(".code-block button").first().click();
-      await expect(page.locator(".ant-tooltip:not(.ant-tooltip-hidden)")).toContainText("Copied!");
+      await expect(page.locator(ui.tooltip.open)).toContainText("Copied!");
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
         `${baseURL}/api/queries/${queryId}/results.csv?api_key=${key}`
       );
@@ -101,7 +102,7 @@ test.describe("Query API key", () => {
     expect((await (await results("json", newKey)).json()).query_result.data.rows).toHaveLength(12);
 
     // Reopening the dialog shows the new key
-    await page.locator(".ant-modal-footer button").filter({ hasText: "Close" }).click();
+    await page.locator(ui.dialog.anyButton).filter({ hasText: "Close" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await headerMenu(page, "Show API Key");
     await expect(keyInput(page)).toHaveValue(newKey);

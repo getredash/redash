@@ -1,4 +1,5 @@
 import type { Dialog, Page } from "@playwright/test";
+import { ui } from "../../support/components";
 import { DATA_SOURCES } from "../../support/env";
 import { expect, test, uniqueName } from "../../support/fixtures";
 import { byTest, createQueryViaApi, dismissToasts, getSql, renameQuery, retype, setSql, toast } from "../../support/ui";
@@ -8,7 +9,7 @@ const title = (page: Page) => page.locator(".query-page-header h3");
 const description = (page: Page) => page.locator(".query-page-query-description");
 // Filtered by text: a new query opens on the CSV data source, whose schema error toast may be up as well
 const savedToast = (page: Page) => toast(page).filter({ hasText: "Query saved" });
-const queriesLink = (page: Page) => page.locator('.desktop-navbar a[href="queries"], nav a[href="queries"]').first();
+const queriesLink = (page: Page) => page.locator(`${ui.navbar.root} a[href="queries"], nav a[href="queries"]`).first();
 
 test.describe("Saving a query", () => {
   test("Save stores a new query, and Cmd/Ctrl+S stores a later edit", async ({ page, api }) => {

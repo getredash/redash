@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectNotState, expectState, ui } from "../../support/components";
 import { expect, type RedashApi, test } from "../../support/fixtures";
 import { createQueryViaApi } from "../../support/ui";
 import {
@@ -134,8 +135,9 @@ test.describe("Queries list", () => {
     await expect(listRows(page)).toHaveCount(13);
     const headers = await page
       .locator("thead th")
-      .evaluateAll((cells) =>
-        cells.map((th) => [(th.textContent || "").trim(), th.classList.contains("ant-table-column-has-sorters")])
+      .evaluateAll(
+        (cells, sortable) => cells.map((th) => [(th.textContent || "").trim(), th.matches(sortable)]),
+        ui.table.sortableHeader
       );
     expect(headers.filter(([title]) => title)).toEqual([
       ["Name", true],
@@ -229,51 +231,51 @@ test.describe("Queries list", () => {
     await page.goto(`/queries?q=${token}&order=name`);
     // 13 rows fit on one page of the default size (20)
     await expectNames(page, all, { ordered: true });
-    await expect(page.locator(".ant-pagination-item")).toHaveCount(1);
+    await expect(page.locator(ui.pagination.page)).toHaveCount(1);
 
     await setPageSize(page, 5);
     await expect.poll(() => new URL(page.url()).searchParams.get("page_size")).toBe("5");
     await expectNames(page, all.slice(0, 5), { ordered: true });
-    await expect(page.locator(".ant-pagination-item")).toHaveCount(3);
+    await expect(page.locator(ui.pagination.page)).toHaveCount(3);
 
     // Walk the pages with Next: 5 + 5 + 3, nothing twice, nothing missing
-    const next = page.locator("li.ant-pagination-next");
+    const next = page.locator(ui.pagination.next);
     await next.click();
-    await expect(page.locator(".ant-pagination-item-active")).toHaveText("2");
+    await expect(page.locator(ui.pagination.activePage)).toHaveText("2");
     await expectNames(page, all.slice(5, 10), { ordered: true });
     await next.click();
-    await expect(page.locator(".ant-pagination-item-active")).toHaveText("3");
+    await expect(page.locator(ui.pagination.activePage)).toHaveText("3");
     await expectNames(page, all.slice(10), { ordered: true });
-    await expect(next).toHaveClass(/ant-pagination-disabled/);
+    await expectState(next, "pagerDisabled");
 
     // Page number buttons and Prev
-    await page.locator(".ant-pagination-item-1").click();
+    await page.locator(ui.pagination.pageNumber(1)).click();
     await expectNames(page, all.slice(0, 5), { ordered: true });
-    await page.locator(".ant-pagination-item-3").click();
+    await page.locator(ui.pagination.pageNumber(3)).click();
     await expectNames(page, all.slice(10), { ordered: true });
-    await page.locator("li.ant-pagination-prev").click();
-    await expect(page.locator(".ant-pagination-item-active")).toHaveText("2");
+    await page.locator(ui.pagination.previous).click();
+    await expect(page.locator(ui.pagination.activePage)).toHaveText("2");
     await expectNames(page, all.slice(5, 10), { ordered: true });
 
     await setPageSize(page, 10);
     await expect.poll(() => new URL(page.url()).searchParams.get("page_size")).toBe("10");
-    await expect(page.locator(".ant-pagination-item")).toHaveCount(2);
+    await expect(page.locator(ui.pagination.page)).toHaveCount(2);
     // Still on page 2, which now holds the last three
-    await expect(page.locator(".ant-pagination-item-active")).toHaveText("2");
+    await expect(page.locator(ui.pagination.activePage)).toHaveText("2");
     await expectNames(page, all.slice(10), { ordered: true });
 
     // The size is kept after a reload
     await page.reload();
-    await expect(page.locator(".ant-pagination-item")).toHaveCount(2);
-    await page.locator(".ant-pagination-item-1").click();
+    await expect(page.locator(ui.pagination.page)).toHaveCount(2);
+    await page.locator(ui.pagination.pageNumber(1)).click();
     await expectNames(page, all.slice(0, 10), { ordered: true });
-    await page.locator(".ant-pagination-item-2").click();
+    await page.locator(ui.pagination.pageNumber(2)).click();
     await expectNames(page, all.slice(10), { ordered: true });
 
     for (const size of [50, 100]) {
       await setPageSize(page, size);
       await expectNames(page, all, { ordered: true });
-      await expect(page.locator(".ant-pagination-item")).toHaveCount(1);
+      await expect(page.locator(ui.pagination.page)).toHaveCount(1);
     }
   });
 
@@ -331,23 +333,23 @@ test.describe("Queries list", () => {
     page,
   }) => {
     const tags = page.locator(".tags-list");
-    const tag = (name: string) => tags.locator(".ant-menu-item").filter({ hasText: name });
+    const tag = (name: string) => tags.locator(ui.menu.item).filter({ hasText: name });
     await page.goto(`/queries?q=${token}`);
     await expect(listRows(page)).toHaveCount(13);
 
     await tag(tagFinance).click();
-    await expect(tag(tagFinance)).toHaveClass(/ant-menu-item-selected/);
+    await expectState(tag(tagFinance), "menuItemSelected");
     await expectNames(page, names.slice(0, 5));
 
     await page.keyboard.down("Shift");
     await tag(tagOps).click();
     await page.keyboard.up("Shift");
-    await expect(tag(tagOps)).toHaveClass(/ant-menu-item-selected/);
+    await expectState(tag(tagOps), "menuItemSelected");
     await expectNames(page, [names[4]]);
 
     // Without Shift the clicked tag replaces the selection
     await tag(tagOps).click();
-    await expect(tag(tagFinance)).not.toHaveClass(/ant-menu-item-selected/);
+    await expectNotState(tag(tagFinance), "menuItemSelected");
     await expectNames(page, [names[4], names[5]]);
 
     await tag(tagFinance).click();
@@ -359,7 +361,7 @@ test.describe("Queries list", () => {
     await searchFor(page, BOX, token);
     await tags.getByText("clear selection").click();
     await expect(tags.getByText("clear selection")).toHaveCount(0);
-    await expect(tag(tagFinance)).not.toHaveClass(/ant-menu-item-selected/);
+    await expectNotState(tag(tagFinance), "menuItemSelected");
     await expect(listRows(page)).toHaveCount(13);
   });
 });
