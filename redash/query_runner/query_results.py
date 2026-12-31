@@ -31,9 +31,10 @@ class CreateTableError(Exception):
 
 # Keep quoted text and parameter values intact: e.g. the two dashes in
 # param_query_1_{name=a--b} don't start a SQLite comment.
+# Consume unfinished brackets and parameters to EOF so the scan never restarts inside them.
 _SQL_COMMENTS = re.compile(
     r"""
-    ('[^']*' | "[^"]*" | `[^`]*` | \[[^]]*] | param_query_\d+_{[^}]+})
+    ('[^']*' | "[^"]*" | `[^`]*` | \[[^]]*(?:]|\Z) | param_query_\d+_{[^}]*(?:}|\Z))
     | --[^\n]*
     | /\*.*?(?:\*/|\Z)
     """,

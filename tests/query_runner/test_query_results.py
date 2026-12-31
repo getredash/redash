@@ -11,6 +11,7 @@ from redash.query_runner.query_results import (
     PermissionError,
     Results,
     _load_query,
+    _without_comments,
     create_table,
     extract_cached_query_ids,
     extract_query_ids,
@@ -42,6 +43,11 @@ class TestExtractQueryIds(TestCase):
     def test_ignores_commented_out_queries(self):
         query = "SELECT *\n-- FROM query_123\nFROM query_124"
         self.assertEqual([124], extract_query_ids(query))
+
+    def test_unclosed_tokens_consume_the_rest_of_the_input(self):
+        for prefix in ("SELECT [[", "FROM param_query_1_{name=param_query_2_{"):
+            query = prefix + "-- FROM query_1"
+            self.assertEqual(query, _without_comments(query))
 
     def test_comments_between_tokens_act_as_whitespace(self):
         query = "SELECT '--' FROM/* source */query_1 JOIN -- second source\nquery_2"
