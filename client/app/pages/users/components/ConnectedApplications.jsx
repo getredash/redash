@@ -55,6 +55,7 @@ export default function ConnectedApplications() {
           <div key={application.id} className="d-flex align-items-center m-b-10">
             <div className="flex-fill p-r-10" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
               <strong>{application.name}</strong>
+              {application.is_disabled && <span className="text-muted"> (disabled by an admin)</span>}
               {application.is_self_described && <div>{new URL(application.client_id).host}</div>}
               <div className="text-muted">
                 {application.scopes.join(", ")} &middot; connected {formatDate(application.connected_at)}

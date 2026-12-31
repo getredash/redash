@@ -5,6 +5,7 @@ from redash import settings
 from redash.authentication.oauth_resource import ENDPOINT_SCOPES, get_api_resource
 from redash.models import ApiKey, Query, db
 from redash.models.oauth import OAuthGrant, OAuthToken, hash_secret
+from redash.settings.organization import settings as org_settings
 from redash.utils import utcnow
 from tests.test_oauth_server import HOST, OAuthServerTestCase
 
@@ -206,6 +207,23 @@ class TestAuthentication(OAuthResourceTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         headers = {"Authorization": "Bearer redash_oat_unknown"}
         self.assertInvalidToken(app.test_client().post(path, headers=headers, json={"query": "select 1"}))
+
+    def test_jwt_login_with_the_same_header(self):
+        jwt_settings = {"auth_jwt_login_enabled": True, "auth_jwt_auth_header_name": "Authorization"}
+        token = self.create_token()
+        with (
+            patch.dict(org_settings, jwt_settings),
+            patch("redash.authentication.jwt_auth.get_public_keys", return_value=[]),
+        ):
+            self.assertEqual(self.api("GET", "/api/queries", token).status_code, 200)
+            self.assertInvalidToken(self.api("GET", "/api/queries", "redash_oat_unknown"))
+            # Clients that have a secret can send it in this header too.
+            response = self.app.test_client().post(
+                self.path("/oauth/token"),
+                data={"grant_type": "refresh_token", "refresh_token": "a"},
+                headers={"Authorization": "Basic YTpi"},
+            )
+            self.assertEqual((response.status_code, response.json["error"]), (401, "invalid_client"))
 
     def test_rejected_requests_are_measured(self):
         with patch("redash.metrics.request.statsd_client.timing") as timing:

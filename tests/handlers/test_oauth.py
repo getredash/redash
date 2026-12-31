@@ -23,7 +23,6 @@ class TestConnections(OAuthResourceTestCase):
         now = utcnow()
         self.create_token(access_expires_at=now, refresh_expires_at=now)
         self.create_token(access_expires_at=now, refresh_used_at=now)
-        self.create_token(client=self.create_client(client_id="off", disabled_at=now))
         self.assertEqual(self.list(), [])
         # Can still be refreshed:
         self.create_token(access_expires_at=now)
@@ -40,6 +39,19 @@ class TestConnections(OAuthResourceTestCase):
         for token in tokens:
             self.assertInvalidToken(self.api("GET", "/api/queries", token))
         self.assertEqual(self.api("GET", "/api/queries", other_token).status_code, 200)
+
+    def test_revoke_disabled(self):
+        client = self.create_client(client_id="off", disabled_at=utcnow())
+        token = self.create_token(client=client)
+        self.assertEqual([c["is_disabled"] for c in self.list()], [True])
+        (listed,) = self.make_request("get", "/api/oauth/clients", user=self.factory.create_admin()).json[1:]
+        self.assertEqual((listed["client_id"], listed["users_count"]), ("off", 0))
+
+        self.make_request("delete", f"/api/oauth/connections/{client.id}")
+        self.assertEqual(self.list(), [])
+        client.disabled_at = None
+        db.session.commit()
+        self.assertInvalidToken(self.api("GET", "/api/queries", token))
 
     def test_revoke_in_other_organization(self):
         client = self.create_client(org=self.factory.create_org(), client_id="other")

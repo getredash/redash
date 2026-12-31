@@ -21,7 +21,7 @@ def serialize_client(client):
 
 class OAuthConnectionListResource(BaseResource):
     def get(self):
-        """The applications that have access to the current user's account."""
+        """The applications that the current user approved, including disabled ones, as they can be enabled again."""
         if self.current_user.is_api_user():
             return []
 
@@ -69,6 +69,7 @@ class OAuthClientListResource(BaseResource):
         clients = OAuthClient.query.filter(OAuthClient.org == self.current_org).order_by(OAuthClient.name)
         users_count = dict(
             OAuthGrant.connected()
+            .filter(OAuthClient.disabled_at.is_(None))
             .with_entities(OAuthGrant.client_id, db.func.count(OAuthGrant.user_id.distinct()))
             .group_by(OAuthGrant.client_id)
         )

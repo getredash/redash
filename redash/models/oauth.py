@@ -145,7 +145,7 @@ class OAuthGrant(db.Model):
 
     @classmethod
     def connected(cls):
-        """Grants that currently give a client access, or that it can use to get access."""
+        """Grants that a client can use to get access, unless the client is disabled."""
         now = utcnow()
         tokens = OAuthToken.query.filter(
             OAuthToken.grant_id == cls.id,
@@ -159,7 +159,6 @@ class OAuthGrant(db.Model):
             .join(cls.user)
             .filter(
                 cls.revoked_at.is_(None),
-                OAuthClient.disabled_at.is_(None),
                 User.disabled_at.is_(None),
                 tokens.exists(),
             )

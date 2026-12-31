@@ -74,7 +74,8 @@ shown again.
 Admins can see all applications under **Settings > Applications**, along with how many
 users currently give each one access, and disable the ones that shouldn't be used. This
 stops the access users already gave the application, and keeps users from connecting it
-again. Enabling it again also restores access that hasn't expired.
+again. Enabling it again also restores access that hasn't expired, unless the user
+revoked it in the meantime.
 
 The `list`, `disable`, `enable` and `delete` commands of `oauth_clients` do the same from
 the command line. Don't use `delete` to keep out an application that connects without

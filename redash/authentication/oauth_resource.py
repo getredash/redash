@@ -137,6 +137,13 @@ def _get_access_token_from_request():
     return None
 
 
+def has_oauth_credentials():
+    """Whether the request has credentials that only the OAuth server knows how to check."""
+    return settings.OAUTH_SERVER_ENABLED and (
+        request.endpoint in TOKENS_IGNORED_ENDPOINTS or _get_access_token_from_request() is not None
+    )
+
+
 def _find_valid_token(access_token):
     # noinspection PyComparisonWithNone
     if current_org == None:  # noqa: E711
