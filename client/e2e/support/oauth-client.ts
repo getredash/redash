@@ -82,8 +82,9 @@ export class SampleOAuthClient {
       code_challenge_method: "S256",
       ...overrides,
     });
-    const redirect = new Promise<Redirect>((resolve) => {
-      this.onRedirect = resolve;
+    const redirect = new Promise<Redirect>((resolve, reject) => {
+      this.onRedirect = (answer) =>
+        answer.state === state ? resolve(answer) : reject(new Error("The answer is for another attempt to connect."));
     });
     return { url: `${this.metadata.authorization_endpoint}?${params}`, state, verifier, redirect };
   }

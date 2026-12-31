@@ -1,7 +1,6 @@
+import ipaddress
 import os
 from urllib.parse import urlparse, urlsplit, urlunparse
-
-from authlib.common.security import is_secure_transport
 
 
 def fix_assets_path(path):
@@ -32,6 +31,15 @@ def parse_boolean(s):
         raise ValueError("Invalid boolean value %r" % s)
 
 
+def is_loopback(hostname):
+    if hostname == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(hostname).is_loopback
+    except ValueError:
+        return False
+
+
 def is_secure_public_address(url):
     """Whether it's only an HTTPS address, or an HTTP one for the same computer, without a path."""
     try:
@@ -41,8 +49,9 @@ def is_secure_public_address(url):
     except ValueError:
         return False
     return (
-        is_secure_transport(url)
-        and bool(parts.hostname)
+        # Not Authlib's is_secure_transport, which AUTHLIB_INSECURE_TRANSPORT turns off.
+        bool(parts.hostname)
+        and (parts.scheme == "https" or (parts.scheme == "http" and is_loopback(parts.hostname)))
         and "@" not in parts.netloc
         and not parts.path.strip("/")
         and not parts.query

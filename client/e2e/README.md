@@ -75,7 +75,7 @@ on one that already has other data. They never edit or delete what they did not 
 | `E2E_HTTP_INTERNAL_URL`                       | `http://e2e-http:8000`              | The HTTP fixture, as Redash reaches it                     |
 | `E2E_PORT` / `E2E_MAIL_PORT` / `E2E_HTTP_PORT`| `5000` / `1080` / `8000`            | Host ports published by the compose file                   |
 | `E2E_INSTALL_GROUPS`                          | `main`                              | Python dependency groups of the image (see MySQL below)    |
-| `E2E_OAUTH_CLIENT_ID`                         | Claude Code's                       | The client ID of the sample OAuth application: a public URL |
+| `E2E_OAUTH_CLIENT_ID`                         | `https://claude.ai/oauth/claude-code-client-metadata` | The client ID of the sample OAuth application: a public URL |
 | `E2E_WORKERS`                                 | `3`                                 | Parallel test files                                        |
 | `E2E_BACKEND_UPGRADE`                         | -                                   | Set when the backend has the dependency upgrade of #7830   |
 

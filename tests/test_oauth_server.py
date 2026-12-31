@@ -156,11 +156,13 @@ class TestCheckSettings(BaseTestCase):
             with patch.object(settings, "HOST", host), self.assertRaises(ValueError, msg=host):
                 check_settings()
 
-    def test_host_is_needed_with_insecure_transport(self):
-        # Authlib accepts any address with this setting, which is for development.
+    def test_insecure_transport_setting_doesnt_allow_other_hosts(self):
+        # Signing in with OIDC over HTTP needs this setting. It mustn't turn on the OAuth server over HTTP as well.
         with patch.dict(os.environ, {"AUTHLIB_INSECURE_TRANSPORT": "1"}):
-            for host in ("", "https://", "https://:443"):
+            for host in ("", "https://", "https://:443", "http://redash.example.com", "http://192.168.1.2:5000"):
                 self.assertFalse(is_secure_public_address(host), host)
+            for host in (HOST, "http://localhost:5001", "http://127.0.0.1:5001", "http://[::1]:5001"):
+                self.assertTrue(is_secure_public_address(host), host)
 
     def test_enabled_by_default_with_a_suitable_host(self):
         for host, enabled, expected in (

@@ -126,7 +126,9 @@ with the application's ID and name.
 - Send the access token to the [API](/help/user-guide/integrations-and-api/api) in the
   `Authorization: Bearer <token>` header. It isn't accepted in the URL.
 - To show which account your application is connected to, use `/api/users/me`. It returns
-  the user's `id`, `name` and `email`, and works with every scope.
+  the user's `id`, `name` and `email`, and works with every scope. With multiple
+  organizations, API addresses start with the organization's slug:
+  `/<organization slug>/api/users/me`.
 - A `401` response means that the token is invalid, expired or revoked. A `403` response
   with a `WWW-Authenticate` header names the scope that's missing.
 - The API's own metadata is at `/.well-known/oauth-protected-resource/api`. With multiple
