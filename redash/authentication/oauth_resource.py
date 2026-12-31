@@ -67,6 +67,8 @@ ENDPOINT_SCOPES = {
     "query_result": {"GET": READ, "POST": EXECUTE},
     "query_result_dropdown": {"GET": READ},
     "query_result_dropdowns": {"GET": READ},
+    # Lets applications show which account they're connected to.
+    "current_user": {"GET": READ + EXECUTE + WRITE},
     # Both running a query and loading a schema start a job.
     "job": {"GET": READ + EXECUTE, "DELETE": EXECUTE},
 }

@@ -214,6 +214,18 @@ class TestUserListGet(BaseTestCase):
         )
 
 
+class TestCurrentUserResource(BaseTestCase):
+    def test_returns_only_basic_details(self):
+        user = self.factory.user
+        rv = self.make_request("get", "/api/users/me")
+        self.assertEqual(rv.json, {"id": user.id, "name": user.name, "email": user.email})
+
+    def test_doesnt_accept_query_api_key(self):
+        query = self.factory.create_query()
+        rv = self.make_request("get", f"/api/users/me?api_key={query.api_key}&query_id={query.id}", user=False)
+        self.assertNotEqual(rv.status_code, 200)
+
+
 class TestUserResourceGet(BaseTestCase):
     def test_returns_api_key_for_your_own_user(self):
         rv = self.make_request("get", "/api/users/{}".format(self.factory.user.id))

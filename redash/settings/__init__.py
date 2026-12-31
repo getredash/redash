@@ -11,6 +11,7 @@ from redash.settings.helpers import (
     cast_int_or_default,
     fix_assets_path,
     int_or_none,
+    is_secure_public_address,
     parse_boolean,
     parse_samesite,
     set_from_string,
@@ -21,6 +22,7 @@ from redash.settings.organization import DATE_FORMAT, TIME_FORMAT  # noqa
 _REDIS_URL = os.environ.get("REDASH_REDIS_URL", os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
 # This is the one to use for Redash' own connection:
 REDIS_URL = add_decode_responses_to_redis_url(_REDIS_URL)
+HOST = os.environ.get("REDASH_HOST", "")
 PROXIES_COUNT = int(os.environ.get("REDASH_PROXIES_COUNT", "1"))
 
 STATSD_HOST = os.environ.get("REDASH_STATSD_HOST", "127.0.0.1")
@@ -165,8 +167,12 @@ OIDC_SCOPE = os.environ.get("REDASH_OIDC_SCOPE", "openid email profile")
 OIDC_SCHEME_OVERRIDE = os.environ.get("REDASH_OIDC_SCHEME_OVERRIDE", "")
 
 # Lets other applications get access to Redash with OAuth, once a user approves them (Redash is
-# the authorization server). Requires REDASH_HOST. Unrelated to signing in to Redash with Google or OIDC.
-OAUTH_SERVER_ENABLED = parse_boolean(os.environ.get("REDASH_OAUTH_SERVER_ENABLED", "false"))
+# the authorization server). Unrelated to signing in to Redash with Google or OIDC.
+#
+# Needs REDASH_HOST to be the public address of Redash, so by default it's on only when it is.
+OAUTH_SERVER_ENABLED = parse_boolean(
+    os.environ.get("REDASH_OAUTH_SERVER_ENABLED") or str(is_secure_public_address(HOST))
+)
 # In seconds:
 OAUTH_SERVER_ACCESS_TOKEN_LIFETIME = int(os.environ.get("REDASH_OAUTH_SERVER_ACCESS_TOKEN_LIFETIME", 60 * 60))
 OAUTH_SERVER_REFRESH_TOKEN_LIFETIME = int(
@@ -282,8 +288,6 @@ MAIL_ASCII_ATTACHMENTS = parse_boolean(os.environ.get("REDASH_MAIL_ASCII_ATTACHM
 def email_server_is_configured():
     return MAIL_DEFAULT_SENDER is not None
 
-
-HOST = os.environ.get("REDASH_HOST", "")
 
 SEND_FAILURE_EMAIL_INTERVAL = int(os.environ.get("REDASH_SEND_FAILURE_EMAIL_INTERVAL", 60))
 MAX_FAILURE_REPORTS_PER_QUERY = int(os.environ.get("REDASH_MAX_FAILURE_REPORTS_PER_QUERY", 100))

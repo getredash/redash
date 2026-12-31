@@ -13,12 +13,13 @@ provider.
 
 ## Configuration
 
-Add the following to your environment variables:
+The OAuth server is on when the `REDASH_HOST` environment variable is the public address
+of your Redash instance, such as `https://redash.example.com`. It must use HTTPS (except
+for `localhost`) and can't have a path. With any other address, or without one, the OAuth
+server is off and the rest of Redash works as usual.
 
-- `REDASH_OAUTH_SERVER_ENABLED`: Set to `true` to enable the OAuth server.
-- `REDASH_HOST`: The public address of your Redash instance, such as
-  `https://redash.example.com`. It must use HTTPS (except for `localhost`) and
-  can't have a path.
+To turn it off, set `REDASH_OAUTH_SERVER_ENABLED` to `false`. With `true`, Redash doesn't
+start unless `REDASH_HOST` is suitable.
 
 Redash creates the tables it needs when you run database migrations as part of the
 upgrade.
@@ -93,7 +94,8 @@ access.
 | `write`   | Create and change queries, dashboards and alerts                          |
 
 An application never gets more access than the user who approved it. Without a scope
-in its request, it gets `read`.
+in its request, it gets `read`. With any scope, it can also see the user's name and email
+address.
 
 Some details to be aware of:
 
@@ -123,6 +125,8 @@ with the application's ID and name.
   multiple organizations, add the organization's slug to the end of the URL.
 - Send the access token to the [API](/help/user-guide/integrations-and-api/api) in the
   `Authorization: Bearer <token>` header. It isn't accepted in the URL.
+- To show which account your application is connected to, use `/api/users/me`. It returns
+  the user's `id`, `name` and `email`, and works with every scope.
 - A `401` response means that the token is invalid, expired or revoked. A `403` response
   with a `WWW-Authenticate` header names the scope that's missing.
 - The API's own metadata is at `/.well-known/oauth-protected-resource/api`. With multiple

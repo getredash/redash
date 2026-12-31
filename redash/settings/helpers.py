@@ -1,5 +1,7 @@
 import os
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse, urlsplit, urlunparse
+
+from authlib.common.security import is_secure_transport
 
 
 def fix_assets_path(path):
@@ -28,6 +30,23 @@ def parse_boolean(s):
         return False
     else:
         raise ValueError("Invalid boolean value %r" % s)
+
+
+def is_secure_public_address(url):
+    """Whether it's only an HTTPS address, or an HTTP one for the same computer, without a path."""
+    try:
+        parts = urlsplit(url)
+        # Accessing the port validates it.
+        parts.port
+    except ValueError:
+        return False
+    return (
+        is_secure_transport(url)
+        and "@" not in parts.netloc
+        and not parts.path.strip("/")
+        and not parts.query
+        and not parts.fragment
+    )
 
 
 def cast_int_or_default(val, default=None):

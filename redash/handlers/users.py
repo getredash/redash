@@ -192,6 +192,15 @@ class UserRegenerateApiKeyResource(BaseResource):
         return user.to_dict(with_api_key=True)
 
 
+class CurrentUserResource(BaseResource):
+    def get(self):
+        """Who the request is made as. For applications, so it leaves out everything they don't need to know."""
+        if self.current_user.is_api_user():
+            abort(403, message="This isn't available with the API key of a query or dashboard.")
+
+        return {"id": self.current_user.id, "name": self.current_user.name, "email": self.current_user.email}
+
+
 class UserResource(BaseResource):
     decorators = BaseResource.decorators + [limiter.limit("50/hour", methods=["POST"])]
 

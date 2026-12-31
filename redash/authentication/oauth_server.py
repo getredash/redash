@@ -18,7 +18,6 @@ import secrets
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from authlib.common.security import is_secure_transport
 from authlib.integrations.flask_oauth2 import AuthorizationServer
 from authlib.integrations.flask_oauth2.requests import FlaskOAuth2Payload
 from authlib.oauth2 import OAuth2Error
@@ -59,6 +58,7 @@ from redash.models.oauth import (
     is_loopback_redirect_uri,
 )
 from redash.security import csrf, talisman
+from redash.settings.helpers import is_secure_public_address
 from redash.utils import utcnow
 
 REFRESH_TOKEN_PREFIX = "redash_ort_"
@@ -309,17 +309,7 @@ def create_server(app):
 
 
 def check_settings():
-    parts = urlsplit(settings.HOST)
-    # Accessing the port validates it.
-    parts.port
-    if (
-        not is_secure_transport(settings.HOST)
-        or not parts.hostname
-        or "@" in parts.netloc
-        or parts.path.strip("/")
-        or parts.query
-        or parts.fragment
-    ):
+    if not is_secure_public_address(settings.HOST):
         raise ValueError(
             "REDASH_OAUTH_SERVER_ENABLED requires REDASH_HOST to be the public address of Redash: "
             "https://redash.example.com, or http://localhost for development."

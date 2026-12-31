@@ -128,6 +128,13 @@ class TestAuthentication(OAuthResourceTestCase):
         response = self.api("GET", f"/api/queries/{query.id}", token)
         self.assertEqual((response.status_code, response.json["id"]), (200, query.id))
 
+    def test_current_user(self):
+        user = self.factory.user
+        for scope in ("read", "execute", "write"):
+            response = self.api("GET", "/api/users/me", self.create_token(scope))
+            self.assertEqual(response.json, {"id": user.id, "name": user.name, "email": user.email})
+        self.assertEqual(self.api("GET", f"/api/users/{user.id}", self.create_token()).status_code, 403)
+
     def test_scheme_is_case_insensitive(self):
         self.assertEqual(self.api("GET", "/api/queries", self.create_token(), scheme="bearer").status_code, 200)
 

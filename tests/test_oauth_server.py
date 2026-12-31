@@ -1,5 +1,8 @@
 import base64
 import hashlib
+import os
+import subprocess
+import sys
 import threading
 from datetime import timedelta
 from unittest.mock import patch
@@ -130,7 +133,13 @@ class OAuthServerTestCase(BaseTestCase):
 
 
 class TestDisabled(BaseTestCase):
-    def test_not_registered_by_default(self):
+    def setUp(self):
+        patcher = patch.object(settings, "OAUTH_SERVER_ENABLED", False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        super().setUp()
+
+    def test_not_registered(self):
         self.assertNotIn("oauth_server", self.app.blueprints)
 
 
@@ -145,6 +154,24 @@ class TestCheckSettings(BaseTestCase):
         for host in ("https://", "https://:443", "https://redash.example.com:port", "https://user@example.com"):
             with patch.object(settings, "HOST", host), self.assertRaises(ValueError, msg=host):
                 check_settings()
+
+    def test_enabled_by_default_with_a_suitable_host(self):
+        for host, enabled, expected in (
+            (HOST, None, "True"),
+            (HOST, "", "True"),
+            (HOST, "false", "False"),
+            (None, None, "False"),
+            ("http://redash.example.com", None, "False"),
+            # Fails to start, as the setting asks for something that can't work.
+            ("http://redash.example.com", "true", "True"),
+        ):
+            env = {k: v for k, v in os.environ.items() if k not in ("REDASH_HOST", "REDASH_OAUTH_SERVER_ENABLED")}
+            env.update(
+                {k: v for k, v in (("REDASH_HOST", host), ("REDASH_OAUTH_SERVER_ENABLED", enabled)) if v is not None}
+            )
+            code = "from redash import settings; print(settings.OAUTH_SERVER_ENABLED)"
+            output = subprocess.check_output([sys.executable, "-c", code], env=env, text=True)
+            self.assertEqual(output.splitlines()[-1], expected, (host, enabled))
 
     def test_lifetimes(self):
         for name in ("OAUTH_SERVER_ACCESS_TOKEN_LIFETIME", "OAUTH_SERVER_REFRESH_TOKEN_LIFETIME"):
