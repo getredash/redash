@@ -126,6 +126,8 @@ Here's an example JSON object including different parameter types:
   drafts of other users.
   - `q`: What to search for. Finds the beginnings of words in names, descriptions, tags, SQL and the text boxes of
     dashboards. Use `"quotes"` for exact text, `-word` to exclude a word, and `or` between alternatives.
+    Parts of words and typos also match in names, unless Redash's database doesn't have the
+    [`pg_trgm` extension](/help/open-source/admin-guide/maintenance/#search).
   - `types`: Which types to include, separated by commas: `query`, `dashboard` and `alert`. Includes all of them by default.
   - `limit`: The number of results, up to 50. The default is 20.
 

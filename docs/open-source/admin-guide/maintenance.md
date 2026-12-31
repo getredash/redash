@@ -46,6 +46,19 @@ Uncompressed backup: `sudo -u redash pg_dump > backup_filename.sql`
 
 Compressed backup: `sudo -u redash pg_dump redash | gzip > backup_filename.gz`
 
+### Search
+
+Redash keeps a table with what can be searched in queries, dashboards and alerts. After upgrading from a version without it,
+a background job fills it. Super admins can see its progress on the System Status page. If something is missing from the
+search results, click **Rebuild** there.
+
+Finding typos and parts of words needs the `pg_trgm` extension of Postgres. Redash tries to install it when it creates or
+upgrades the database. If its database user isn't allowed to, run this as a user that is, in Redash's database:
+
+`CREATE EXTENSION pg_trgm;`
+
+Redash starts using it within 10 minutes.
+
 ## Version
 
 See current version:

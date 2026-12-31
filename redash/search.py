@@ -6,7 +6,8 @@ See redash.models.search for how the table is kept up to date.
 import re
 from collections import namedtuple
 
-from sqlalchemy import and_, func, literal, or_, select
+from sqlalchemy import and_, func, literal, or_, select, tuple_
+from sqlalchemy import text as sql_text
 
 from redash.models import (
     Alert,
@@ -28,6 +29,8 @@ from redash.models.search import (
     PUNCTUATION,
     QUERY,
     SEARCH_CONFIG,
+    has_title_index,
+    has_trigram_extension,
     text_boxes,
 )
 
@@ -41,6 +44,9 @@ PERMISSIONS = {
 MAX_TERMS = 20
 # Postgres refuses to search for words that are much longer.
 MAX_WORD_LENGTH = 255
+
+# How similar a word in the title has to be, from 0 to 1. The default of Postgres, 0.6, misses most typos.
+TYPO_SIMILARITY = 0.4
 
 SNIPPET_LENGTH = 200
 SNIPPET_LENGTH_BEFORE_MATCH = 60
@@ -182,6 +188,44 @@ def _find_words(alternatives, object_types, org, user, limit):
     return _find(object_types, org, user, condition, func.ts_rank(SearchDocument.search_vector, query), limit)
 
 
+def _can_use_trigrams():
+    connection = db.session.connection()
+    return has_trigram_extension(connection) and has_title_index(connection)
+
+
+def _get_plain_words(alternatives):
+    """The words to look for inside of other words, or None if the search asks for something more specific."""
+    if len(alternatives) > 1 or any(term.is_exact or term.is_excluded for term in alternatives[0]):
+        return None
+    words = [word for term in alternatives[0] for word in term.words]
+    # One or two letters are a part of almost anything, but can be a whole word in Chinese or Japanese.
+    if all(len(word) < 3 and word.isascii() for word in words):
+        return None
+    return words
+
+
+def _find_parts_of_words(words, object_types, org, user, limit, exclude):
+    title = SearchDocument.title
+    condition = and_(*[title.ilike(f"%{word}%") for word in words])
+    if exclude:
+        condition = and_(condition, tuple_(SearchDocument.object_type, SearchDocument.object_id).not_in(exclude))
+    return _find(object_types, org, user, condition, func.word_similarity(" ".join(words), title), limit)
+
+
+def _find_typos(words, object_types, org, user, limit):
+    title = SearchDocument.title
+    # Only until the end of the transaction.
+    db.session.execute(sql_text(f"SET LOCAL pg_trgm.word_similarity_threshold = {TYPO_SIMILARITY}"))
+    condition = and_(
+        *[
+            # Three letters or less aren't enough to tell a typo from another word.
+            or_(title.ilike(f"%{word}%"), literal(word).op("<%")(title)) if len(word) > 3 else title.ilike(f"%{word}%")
+            for word in words
+        ]
+    )
+    return _find(object_types, org, user, condition, func.word_similarity(" ".join(words), title), limit)
+
+
 def _make_snippet(texts, alternatives):
     """The part of the first text that matches, or None if it's only the name or tags that do."""
     terms = [term.to_regex() for terms in alternatives for term in terms if not term.is_excluded]
@@ -259,6 +303,13 @@ def search(text, org, user, object_types=None, limit=20):
         return []
 
     found = _find_words(alternatives, object_types, org, user, limit)
+    if len(found) < limit:
+        words = _get_plain_words(alternatives)
+        if words and _can_use_trigrams():
+            found += _find_parts_of_words(words, object_types, org, user, limit - len(found), exclude=found)
+            # These are guesses, so only when there's nothing better.
+            if not found:
+                found = _find_typos(words, object_types, org, user, limit)
 
     rows = {
         object_type: _load(object_type, [object_id for found_type, object_id in found if found_type == object_type])

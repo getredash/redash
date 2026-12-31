@@ -6,11 +6,11 @@
 
 - **Databricks:** Use the official Databricks SQL Connector for Python (`databricks-sql-connector`) instead of pyodbc with the Simba Spark ODBC driver. Connections and cursors are now closed after each query ([#7825](https://github.com/getredash/redash/pull/7825)).
 - **Databricks:** Add an optional "Catalog" setting. When set, it is the default catalog for queries and the schema browser lists that catalog's schemas; when empty, the workspace's default catalog is used ([#7825](https://github.com/getredash/redash/pull/7825)).
-- **API:** Add `GET /api/search`, which searches queries, dashboards and alerts together. Results are ranked, and only include what the user can open. Searching for `users` finds SQL that reads `public.users`, and dashboards are also found by their tags and text boxes.
+- **API:** Add `GET /api/search`, which searches queries, dashboards and alerts together. Results are ranked, and only include what the user can open. Searching for `users` finds SQL that reads `public.users`, and dashboards are also found by their tags and text boxes. Titles also match with typos and parts of words, when the `pg_trgm` extension of Postgres is available.
 
 ### Upgrading and compatibility
 
-**Search index:** The new search uses a table that a background job fills after upgrading. Super admins can follow its progress, and rebuild it, on the System Status page. The existing searches in the lists of queries and dashboards don't use it.
+**Search index:** The new search uses a table that a background job fills after upgrading. Super admins can follow its progress, and rebuild it, on the System Status page. Upgrading also tries to install the `pg_trgm` extension; if that isn't possible, everything except typos and parts of words still works. The existing searches in the lists of queries and dashboards don't use it.
 
 **Databricks:** The Docker image no longer includes the Simba Spark ODBC driver. Existing Databricks data sources keep working without configuration changes. Custom images or deployments that relied on the bundled Simba driver for anything else must install it themselves. Test Connection now runs `SHOW DATABASES`, so it fails when the configured catalog does not exist.
 

@@ -7,16 +7,20 @@ It only holds what's needed to find an item. Who can see it, and whether it's a 
 from the live tables when searching.
 """
 
+import logging
 from datetime import datetime
 
 from sqlalchemy import and_, delete, func, literal, literal_column, or_, select, text
 from sqlalchemy.dialects.postgresql import TSVECTOR, aggregate_order_by, insert
 from sqlalchemy.event import listens_for
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, object_session
 
 from redash import redis_connection
 from redash.models import Alert, Dashboard, Query, Widget
 from redash.models.base import Column, db, key_type
+
+logger = logging.getLogger(__name__)
 
 # The parser of Postgres keeps things like "public.users" and "a/b.sql" as one word. Punctuation is
 # replaced with spaces first, both here and in what users search for, so each part is a word.
@@ -294,3 +298,38 @@ def update_completeness():
 
 def is_complete():
     return bool(redis_connection.exists(COMPLETE_KEY))
+
+
+def _try_to_execute(connection, statement):
+    try:
+        with connection.begin_nested():
+            connection.execute(text(statement))
+    except DBAPIError as e:
+        logger.warning("Search won't find typos and parts of words: %s", e.orig)
+
+
+def install_trigram_extension(connection):
+    """Install pg_trgm if possible. It comes with Postgres, but some installs don't have it or don't allow it."""
+    _try_to_execute(connection, "CREATE EXTENSION IF NOT EXISTS pg_trgm")
+
+
+def has_trigram_extension(connection):
+    # Only when it can be used without its schema.
+    return connection.scalar(text("SELECT to_regproc('word_similarity') IS NOT NULL"))
+
+
+def has_title_index(connection):
+    return connection.scalar(text("SELECT to_regclass('search_documents_title_trigram') IS NOT NULL"))
+
+
+def create_title_index(connection):
+    """Create the index that finds typos and parts of words in titles, if the extension is there.
+
+    It isn't part of the model, as creating the tables would fail without the extension.
+    """
+    if has_trigram_extension(connection) and not has_title_index(connection):
+        _try_to_execute(
+            connection,
+            "CREATE INDEX IF NOT EXISTS search_documents_title_trigram"
+            " ON search_documents USING gin (title gin_trgm_ops)",
+        )

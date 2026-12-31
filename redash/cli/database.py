@@ -49,6 +49,7 @@ def load_extensions(db):
 def create_tables():
     """Create the database tables."""
     from redash.models import db
+    from redash.models.search import create_title_index, install_trigram_extension
 
     _wait_for_db_connection(db)
 
@@ -60,6 +61,9 @@ def create_tables():
         # To create triggers for searchable models, we need to call configure_mappers().
         sqlalchemy.orm.configure_mappers()
         db.create_all()
+        with db.engine.begin() as connection:
+            install_trigram_extension(connection)
+            create_title_index(connection)
 
         # Need to mark current DB as up to date
         stamp()

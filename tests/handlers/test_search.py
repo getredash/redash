@@ -1,6 +1,13 @@
 from urllib.parse import quote
 
+from sqlalchemy import func, select, text
+
 from redash.models import ApiKey, DataSourceGroup, SearchDocument, db
+from redash.models.search import (
+    create_title_index,
+    install_trigram_extension,
+    request_rebuild,
+)
 from redash.search import parse
 from redash.tasks import fill_search_index
 from tests import BaseTestCase
@@ -169,6 +176,104 @@ class TestSearch(SearchTestCase):
         fill_search_index()
 
         self.assertFalse(self.make_request("get", "/api/search?q=a").json["indexing"])
+
+
+class TestTitles(SearchTestCase):
+    """Typos and parts of words, with the pg_trgm extension."""
+
+    def setUp(self):
+        super().setUp()
+        install_trigram_extension(db.session.connection())
+        create_title_index(db.session.connection())
+        db.session.commit()
+
+    def test_finds_typos_and_parts_of_words(self):
+        revenue = self.factory.create_query(name="Weekly revenue by region")
+        hebrew = self.factory.create_dashboard(name="ההכנסות השבועיות")
+        japanese = self.factory.create_query(name="月次売上レポート")
+        self.factory.create_query(name="Active users")
+
+        for term, item in (
+            ("revnue", ("query", revenue.id)),
+            ("weekly revnue", ("query", revenue.id)),
+            ("venue", ("query", revenue.id)),
+            ("venue week", ("query", revenue.id)),
+            ("הכנסות", ("dashboard", hebrew.id)),
+            ("売上", ("query", japanese.id)),
+            ("レポート", ("query", japanese.id)),
+        ):
+            self.assertEqual([item], self.found(term), term)
+
+    def test_whole_words_come_first(self):
+        inside = self.factory.create_query(name="Superusers")
+        word = self.factory.create_query(query_text="SELECT * FROM users")
+        # Only used when there's nothing better.
+        self.factory.create_query(name="User usage")
+
+        self.assertEqual([("query", word.id), ("query", inside.id)], self.found("users"))
+        self.assertEqual([("query", word.id)], self.found("users", limit=1))
+
+    def test_not_used_for_specific_searches(self):
+        self.factory.create_query(name="Weekly revenue")
+
+        for term in ('"venue"', '"revnue"', "venue -foo", "venue or foo", "nu", "revnue xy"):
+            self.assertEqual([], self.found(term), term)
+
+    def test_unrelated_words_arent_typos(self):
+        self.factory.create_query(name="Weekly revenue")
+
+        for term in ("weather", "monthly", "xyz"):
+            self.assertEqual([], self.found(term), term)
+
+    def test_checks_access(self):
+        hidden = self.factory.create_data_source(group=self.factory.create_group())
+        user = self.factory.create_user()
+        self.factory.create_query(name="Weekly revenue", data_source=hidden)
+        self.factory.create_query(name="Weekly revenue", is_draft=True)
+        self.factory.create_dashboard(name="Weekly revenue", is_draft=True)
+        db.session.commit()
+
+        self.assertEqual([], self.found("venue", user=user))
+        self.assertEqual([], self.found("revnue", user=user))
+
+    def test_works_without_the_extension(self):
+        query = self.factory.create_query(name="Weekly revenue")
+        db.session.execute(text("DROP EXTENSION pg_trgm CASCADE"))
+        db.session.commit()
+
+        self.assertEqual([("query", query.id)], self.found("revenue"))
+        self.assertEqual([], self.found("venue"))
+        fill_search_index()
+        self.assertEqual([], self.found("venue"))
+
+        # Installed later by an admin.
+        install_trigram_extension(db.session.connection())
+        db.session.commit()
+        fill_search_index()
+        self.assertEqual([("query", query.id)], self.found("venue"))
+
+    def test_extension_that_cant_be_installed(self):
+        db.session.execute(text("DROP EXTENSION pg_trgm CASCADE"))
+        db.session.execute(text("DROP ROLE IF EXISTS redash_test_limited"))
+        db.session.execute(text("CREATE ROLE redash_test_limited"))
+        db.session.execute(text("SET LOCAL ROLE redash_test_limited"))
+
+        connection = db.session.connection()
+        install_trigram_extension(connection)
+        create_title_index(connection)
+
+        # The transaction can still be used.
+        self.assertFalse(connection.scalar(select(func.to_regclass("search_documents_title_trigram"))))
+        db.session.rollback()
+
+    def test_doesnt_log_errors(self):
+        # The database metrics log an error for each statement that they can't find a table in.
+        self.factory.create_query(name="Weekly revenue")
+
+        with self.assertNoLogs(level="ERROR"):
+            fill_search_index()
+            request_rebuild()
+            self.found("revnue")
 
 
 class TestSnippet(SearchTestCase):

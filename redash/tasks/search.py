@@ -1,3 +1,5 @@
+from sqlalchemy import text
+
 from redash.models import db, search
 from redash.worker import get_job_logger, job
 
@@ -14,6 +16,12 @@ def fill_search_index():
     What's left to do always comes from the table itself. If this is interrupted, the next run continues
     from there, and it's fine for two of them to run at the same time.
     """
+    # In case the extension was installed after upgrading. This has to wait for saves in progress, and
+    # others wait for it meanwhile. Better to give up soon and leave it for the next run.
+    db.session.execute(text("SET LOCAL lock_timeout = '2s'"))
+    search.create_title_index(db.session.connection())
+    db.session.commit()
+
     count = 0
     for object_type in search.SOURCES:
         last_id = search.fill_batch(object_type, None, BATCH_SIZE)

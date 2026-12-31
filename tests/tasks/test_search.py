@@ -75,6 +75,8 @@ class TestFillSearchIndex(BaseTestCase):
         write_documents.assert_not_called()
 
     def test_doesnt_overwrite_a_save_in_progress(self):
+        # The job tries to add the missing index too, and can't during the save.
+        search.install_trigram_extension(db.session.connection())
         query = self.factory.create_query(name="old")
         self.empty_table()
         query.name = "new"
