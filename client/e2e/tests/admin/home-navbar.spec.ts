@@ -148,6 +148,7 @@ test.describe("Navigation bar", () => {
       "Query Snippets",
       "General",
       "Account",
+      "Applications",
     ]);
     const pages: [string, RegExp, () => ReturnType<typeof page.locator>][] = [
       ["Users", atPath("/users"), () => byTest(page, "UserList")],
@@ -160,6 +161,7 @@ test.describe("Navigation bar", () => {
       ["Query Snippets", atPath("/query_snippets"), () => page.getByRole("button", { name: /New Query Snippet/ })],
       ["General", /\/settings\/general$/, () => byTest(page, "OrganizationSettingsSaveButton")],
       ["Account", /\/users\/me$/, () => byTest(page, "ApiKey")],
+      ["Applications", atPath("/applications"), () => byTest(page, "OAuthClientsList")],
       ["Data Sources", atPath("/data_sources"), () => page.getByRole("button", { name: /New Data Source/ })],
     ];
     for (const [name, url, content] of pages) {

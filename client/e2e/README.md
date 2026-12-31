@@ -3,7 +3,7 @@
 Tests that drive Redash through its UI in a real browser (Playwright), against a running server with a worker
 and a scheduler. They cover what a user does: logging in, data sources, the query editor and parameters, every
 visualization type and its editor, dashboards, sharing and embeds, schedules, alerts and their destinations,
-users, groups and permissions, settings, search and the list pages.
+users, groups and permissions, settings, search, the list pages, and connecting an application with OAuth.
 
 They complement the [visual tests](../visual-tests/README.md), which compare screenshots; these tests assert on
 behaviour (what is rendered, what was saved, which file was downloaded, which email arrived).
@@ -24,6 +24,8 @@ behaviour (what is rendered, what was saved, which file was downloaded, which em
 - [`support/fixtures.ts`](support/fixtures.ts) - the `test` object the tests use: an API client (`api`), the
   seeded ids (`seed`), pages for the limited user (`viewerPage`) and for a logged-out browser (`anonPage`), the
   mail catcher (`mailbox`) and the webhook log (`webhooks`).
+- [`support/oauth-client.ts`](support/oauth-client.ts) - a sample application that connects to Redash with OAuth
+  and uses its API.
 - [`support/ui.ts`](support/ui.ts) - helpers for the query editor, antd selects, real-mouse drags, and for
   creating queries and visualizations through the API.
 - [`support/known-issues.ts`](support/known-issues.ts) - bugs the suite knows about (see below).
@@ -73,6 +75,7 @@ on one that already has other data. They never edit or delete what they did not 
 | `E2E_HTTP_INTERNAL_URL`                       | `http://e2e-http:8000`              | The HTTP fixture, as Redash reaches it                     |
 | `E2E_PORT` / `E2E_MAIL_PORT` / `E2E_HTTP_PORT`| `5000` / `1080` / `8000`            | Host ports published by the compose file                   |
 | `E2E_INSTALL_GROUPS`                          | `main`                              | Python dependency groups of the image (see MySQL below)    |
+| `E2E_OAUTH_CLIENT_ID`                         | Claude Code's                       | The client ID of the sample OAuth application: a public URL |
 | `E2E_WORKERS`                                 | `3`                                 | Parallel test files                                        |
 | `E2E_BACKEND_UPGRADE`                         | -                                   | Set when the backend has the dependency upgrade of #7830   |
 
@@ -81,7 +84,8 @@ Things to know:
 - **MySQL** tests are skipped when the server has no MySQL driver. The driver is in the `all_ds` dependency
   group: build with `E2E_INSTALL_GROUPS=main,all_ds` to run them.
 - **`@internet`** tests fetch a public URL through the JSON and CSV data sources, because Redash refuses to query
-  private addresses (which another test asserts).
+  private addresses (which another test asserts). The OAuth tests have it too, because Redash loads the details of
+  the application from its public address.
 - **`@slow`** tests wait for the scheduler (scheduled refreshes, alert state changes, dashboard auto-refresh) and
   take minutes.
 - Rate limiting must be off (`REDASH_RATELIMIT_ENABLED=false`, as in the compose file): the tests log in often.
