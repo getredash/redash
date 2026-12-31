@@ -30,9 +30,24 @@ without going through that sign in. With multiple organizations, use the address
 listed at `/.well-known/oauth-authorization-server/<organization slug>` instead, and
 `/<organization slug>/api`.
 
+## Connecting applications
+
+Applications that publish their details at an HTTPS address, and use that address as
+their client ID, don't have to be registered. Any user can connect one, by approving it
+on a page that shows where its details come from. This is how applications such as
+Claude Code, Visual Studio Code and ChatGPT identify themselves.
+
+Redash loads the details from that address when a user is asked to approve the
+application. This needs access to the internet, and doesn't work with addresses in a
+private network unless `REDASH_ENFORCE_PRIVATE_IP_BLOCK` is `false`.
+
+Applications show up in the list of applications once a user approves them, and can be
+disabled like any other. A disabled application can't be connected again until it's
+enabled.
+
 ## Registering applications
 
-Register an application with the address it sends users back to:
+Other applications have to be registered, with the address they send users back to:
 
 ```
 python manage.py oauth_clients create "My App" --redirect-uri https://app.example.com/callback --confidential
@@ -83,6 +98,11 @@ with the application's ID and name.
 
 ## Details for application developers
 
+- To let users connect your application without registering it, publish a
+  [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/)
+  of up to 10 KB, and use its address as the client ID. It has to list `redirect_uris`
+  that follow the rules above, and allow `none` as its token endpoint authentication
+  method. Redash doesn't follow redirects and can keep the document for up to an hour.
 - The endpoints are listed at `/.well-known/oauth-authorization-server`. With
   multiple organizations, add the organization's slug to the end of the URL.
 - Send the access token to the [API](/help/user-guide/integrations-and-api/api) in the

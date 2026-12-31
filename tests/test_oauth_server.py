@@ -200,6 +200,7 @@ class TestMetadata(OAuthServerTestCase):
         self.assertEqual(response.json["issuer"], self.issuer)
         self.assertEqual(response.json["token_endpoint"], f"{self.issuer}/oauth/token")
         self.assertEqual(response.json["code_challenge_methods_supported"], ["S256"])
+        self.assertIs(response.json["client_id_metadata_document_supported"], True)
 
     def test_ignores_host_header(self):
         response = self.client.get(

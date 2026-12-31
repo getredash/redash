@@ -83,6 +83,11 @@ class OAuthClient(TimestampMixin, BelongsToOrgMixin, db.Model, ClientMixin):
         return cls.query.filter(cls.org == org, cls.client_id == client_id, cls.disabled_at.is_(None)).one_or_none()
 
     @property
+    def is_self_described(self):
+        """Whether the ID is the URL of the client's details, instead of one that an admin created."""
+        return self.client_id.startswith("https://")
+
+    @property
     def is_confidential(self):
         return self.client_secret_hash is not None
 

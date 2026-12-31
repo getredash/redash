@@ -11,6 +11,9 @@
         <li>{{ scope }}</li>
       {% endfor %}
     </ul>
+    {% if client_host %}
+      <p>This application isn't registered by an administrator of Redash. Its name and details come from <strong>{{ client_host }}</strong>.</p>
+    {% endif %}
     <p>It can only do what your own permissions allow.</p>
 
     {% if is_local %}
