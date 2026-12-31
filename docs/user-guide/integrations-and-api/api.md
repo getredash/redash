@@ -117,3 +117,38 @@ Here's an example JSON object including different parameter types:
 `/api/dashboards/<dashboard_id>`
 
 - POST: Edit an existing dashboard object.
+
+### Search
+
+`/api/search`
+
+- GET: Searches queries, dashboards and alerts, and returns the best matches first. Only includes what you can open, without
+  drafts of other users.
+  - `q`: What to search for. Finds the beginnings of words in names, descriptions, tags, SQL and the text boxes of
+    dashboards. Use `"quotes"` for exact text, `-word` to exclude a word, and `or` between alternatives.
+  - `types`: Which types to include, separated by commas: `query`, `dashboard` and `alert`. Includes all of them by default.
+  - `limit`: The number of results, up to 50. The default is 20.
+
+The response looks like this:
+
+```
+{
+  "indexing": false,
+  "results": [
+    {
+      "type": "query",
+      "id": 42,
+      "name": "Weekly signups",
+      "snippet": "SELECT count(*) FROM public.users WHERE …",
+      "tags": ["growth"],
+      "is_draft": false,
+      "user": {"id": 1, "name": "Jane Doe"},
+      "data_source": {"id": 3, "name": "Production"},
+      "updated_at": "2026-12-31T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+`snippet` is `null` when only the name or tags match, and `data_source` is `null` for dashboards. `indexing` is `true` while
+Redash is still adding existing items to its search index after an upgrade, so some of them may be missing.

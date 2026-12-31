@@ -64,7 +64,7 @@ def _tags(model):
     return func.array_to_string(model.tags, " ")
 
 
-def _text_boxes():
+def text_boxes():
     # A widget with a visualization can have a text too, but it's not shown to users who can't access
     # the visualization's query. The names of queries aren't here for the same reason.
     return (
@@ -106,7 +106,7 @@ SOURCES = {
     DASHBOARD: _Source(
         Dashboard,
         columns=("org_id", "name", "tags", "is_archived"),
-        vector=_vector(Dashboard.name, "A").concat(_vector(_tags(Dashboard), "B")).concat(_vector(_text_boxes(), "C")),
+        vector=_vector(Dashboard.name, "A").concat(_vector(_tags(Dashboard), "B")).concat(_vector(text_boxes(), "C")),
         is_live=Dashboard.is_archived.is_(False),
     ),
     ALERT: _Source(
