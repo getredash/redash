@@ -284,7 +284,8 @@ const config = {
           "/status.json",
           "/api",
           "/oauth",
-          "/.well-known/oauth-authorization-server"
+          "/.well-known/oauth-authorization-server",
+          "/.well-known/oauth-protected-resource"
         ],
         target: redashBackend + "/",
         changeOrigin: false,

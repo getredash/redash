@@ -10,6 +10,7 @@ from sqlalchemy.orm.exc import NoResultFound
 
 from redash import settings
 from redash.authentication import current_org
+from redash.authentication.oauth_resource import get_current_token
 from redash.models import db
 from redash.tasks import record_event as record_event_task
 from redash.utils import json_dumps
@@ -52,6 +53,11 @@ def record_event(org, user, options):
         options.update({"api_key": user.name, "org_id": org.id})
     else:
         options.update({"user_id": user.id, "user_name": user.name, "org_id": org.id})
+
+    token = get_current_token()
+    if token is not None:
+        client = token.grant.client
+        options.update({"oauth_client_id": client.id, "oauth_client_name": client.name})
 
     options.update({"user_agent": request.user_agent.string, "ip": request.remote_addr})
 

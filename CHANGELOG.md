@@ -4,7 +4,7 @@
 
 ### Features and improvements
 
-- **OAuth:** Redash can now act as an OAuth authorization server, so that users can approve other applications without sharing an API key. Off by default. This is the first part: clients can be registered and get tokens, but the Redash API doesn't accept these tokens yet.
+- **OAuth:** Redash can now act as an OAuth authorization server, so that users can approve other applications without sharing an API key. These applications can use the Redash API within the scopes that the user approved. Off by default.
 - **Databricks:** Use the official Databricks SQL Connector for Python (`databricks-sql-connector`) instead of pyodbc with the Simba Spark ODBC driver. Connections and cursors are now closed after each query ([#7825](https://github.com/getredash/redash/pull/7825)).
 - **Databricks:** Add an optional "Catalog" setting. When set, it is the default catalog for queries and the schema browser lists that catalog's schemas; when empty, the workspace's default catalog is used ([#7825](https://github.com/getredash/redash/pull/7825)).
 

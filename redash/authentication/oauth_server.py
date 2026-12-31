@@ -7,6 +7,7 @@ Implements the authorization code flow of OAuth 2.1, along with:
 
 - PKCE (RFC 7636), always required and only with S256
 - Authorization server metadata (RFC 8414)
+- Protected resource metadata (RFC 9728), for the API
 - Token revocation (RFC 7009)
 - Resource indicators (RFC 8707)
 - Issuer identification (RFC 9207)
@@ -34,6 +35,12 @@ from redash.authentication import (
     hmac_load_user_from_request,
     login_manager,
 )
+from redash.authentication.oauth_resource import (
+    ACCESS_TOKEN_PREFIX,
+    RESOURCE_METADATA_PATH,
+    get_api_resource,
+    get_issuer,
+)
 from redash.authentication.org_resolving import current_org
 from redash.handlers.base import org_scoped_rule, record_event
 from redash.models import db
@@ -48,7 +55,6 @@ from redash.models.oauth import (
 from redash.security import csrf, talisman
 from redash.utils import utcnow
 
-ACCESS_TOKEN_PREFIX = "redash_oat_"
 REFRESH_TOKEN_PREFIX = "redash_ort_"
 AUTHORIZATION_CODE_LIFETIME = timedelta(minutes=5)
 
@@ -65,16 +71,6 @@ CONSENT_CONTENT_SECURITY_POLICY = (
 class InvalidTargetError(OAuth2Error):
     error = "invalid_target"
     description = "The requested resource is invalid or unknown"
-
-
-def get_issuer(org):
-    host = settings.HOST.rstrip("/")
-    return f"{host}/{org.slug}" if settings.MULTI_ORG else host
-
-
-def get_api_resource(org):
-    """Identifies the Redash API as the audience of a token."""
-    return f"{get_issuer(org)}/api"
 
 
 def get_requested_resource(oauth_request):
@@ -384,7 +380,7 @@ def create_oauth_server_blueprint(app):
 
     @blueprint.after_request
     def prevent_caching(response):
-        if request.endpoint != "oauth_server.metadata":
+        if request.endpoint not in ("oauth_server.metadata", "oauth_server.resource_metadata"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -407,6 +403,17 @@ def create_oauth_server_blueprint(app):
                 "token_endpoint_auth_methods_supported": client_auth_methods,
                 "revocation_endpoint_auth_methods_supported": client_auth_methods,
                 "authorization_response_iss_parameter_supported": True,
+            }
+        )
+
+    @blueprint.route(RESOURCE_METADATA_PATH + org_scoped_rule("/api"), methods=["GET"])
+    def resource_metadata(org_slug=None):
+        return jsonify(
+            {
+                "resource": get_api_resource(current_org),
+                "authorization_servers": [get_issuer(current_org)],
+                "scopes_supported": list(settings.OAUTH_SERVER_SCOPES),
+                "bearer_methods_supported": ["header"],
             }
         )
 

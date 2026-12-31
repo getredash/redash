@@ -32,6 +32,7 @@ def create_app():
         rq_redis_connection,
         security,
     )
+    from .authentication import oauth_resource
     from .handlers.webpack import configure_webpack
     from .metrics import request as request_metrics
     from .models import db, users
@@ -46,6 +47,8 @@ def create_app():
     # Check and update the cached version for use by the client
     reset_new_version_status()
 
+    # Has to be first, so that everything else already sees the user that the token belongs to.
+    oauth_resource.init_app(app)
     security.init_app(app)
     request_metrics.init_app(app)
     db.init_app(app)

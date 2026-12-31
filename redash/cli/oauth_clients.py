@@ -49,7 +49,7 @@ def get_client(client_id, organization):
 @option(
     "--confidential",
     is_flag=True,
-    help="Create a client secret, for applications that can keep one. Leave out for desktop, command line and browser applications.",
+    help="Create a client secret, for applications that can keep one. Leave out for desktop and command line applications.",
 )
 @org_option
 def create(name, redirect_uris, scopes, confidential, organization):

@@ -7,6 +7,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from sqlparse.exceptions import SQLParseError
 
 from redash import models, settings
+from redash.authentication.oauth_resource import require_scope
 from redash.authentication.org_resolving import current_org
 from redash.handlers.base import (
     BaseResource,
@@ -240,6 +241,7 @@ class QueryListResource(BaseQueryListResource):
             query_def.pop(field, None)
 
         query_def["query_text"] = query_def.pop("query")
+        require_scope_to_schedule(query_def)
         query_def["user"] = self.current_user
         query_def["data_source"] = data_source
         query_def["org"] = self.current_org
@@ -253,6 +255,15 @@ class QueryListResource(BaseQueryListResource):
         self.record_event({"action": "create", "object_id": query.id, "object_type": "query"})
 
         return QuerySerializer(query, with_visualizations=True).serialize()
+
+
+def require_scope_to_schedule(query_def, query=None):
+    """OAuth clients need the execute scope to change what runs on a schedule, as it's another way to run queries."""
+    if not query_def.get("schedule", query.schedule if query else None):
+        return
+    fields = ("schedule", "query_text", "data_source_id", "options")
+    if query is None or any(field in query_def and query_def[field] != getattr(query, field) for field in fields):
+        require_scope("execute")
 
 
 class QueryArchiveResource(BaseQueryListResource):
@@ -353,6 +364,8 @@ class QueryResource(BaseResource):
 
         if "query" in query_def:
             query_def["query_text"] = query_def.pop("query")
+
+        require_scope_to_schedule(query_def, query)
 
         if "tags" in query_def:
             query_def["tags"] = [tag for tag in query_def["tags"] if tag]

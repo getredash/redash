@@ -11,12 +11,6 @@ else.
 This is unrelated to signing in to Redash with Google or another OpenID Connect
 provider.
 
-:::caution
-The Redash API doesn't accept OAuth tokens yet. At this point applications can be
-registered and get tokens, which is useful for trying out the flow. Use API keys to
-access the API.
-:::
-
 ## Configuration
 
 Add the following to your environment variables:
@@ -30,10 +24,11 @@ Redash creates the tables it needs when you run database migrations as part of t
 upgrade.
 
 If Redash is behind a proxy that requires users to sign in, applications also need to
-reach `/oauth/token`, `/oauth/revoke` and
-`/.well-known/oauth-authorization-server` without going through that sign in. With
-multiple organizations, use the addresses listed at
-`/.well-known/oauth-authorization-server/<organization slug>` instead.
+reach `/api`, `/oauth/token`, `/oauth/revoke`,
+`/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`
+without going through that sign in. With multiple organizations, use the addresses
+listed at `/.well-known/oauth-authorization-server/<organization slug>` instead, and
+`/<organization slug>/api`.
 
 ## Registering applications
 
@@ -69,10 +64,33 @@ Disabling an application also stops the access users already gave it.
 An application never gets more access than the user who approved it. Without a scope
 in its request, it gets `read`.
 
+Some details to be aware of:
+
+- An application that runs queries usually needs both `read` and `execute`, because
+  reading the results takes `read`.
+- Queries that run on a schedule are another way to run queries. Setting a schedule, or
+  changing the query text, data source or options of a query that has one, takes both
+  `write` and `execute`.
+- The rest of the API isn't available to applications, whatever the user's own
+  permissions are. This includes managing users, groups, data sources, alert
+  destinations and settings, sharing dashboards, and changing who can edit a query or
+  dashboard.
+- Applications never get API keys or the public URLs of shared dashboards, as these would
+  keep working after the application's access is revoked.
+
+What an application does is recorded in Redash's events under the user's name, along
+with the application's ID and name.
+
 ## Details for application developers
 
 - The endpoints are listed at `/.well-known/oauth-authorization-server`. With
   multiple organizations, add the organization's slug to the end of the URL.
+- Send the access token to the [API](/help/user-guide/integrations-and-api/api) in the
+  `Authorization: Bearer <token>` header. It isn't accepted in the URL.
+- A `401` response means that the token is invalid, expired or revoked. A `403` response
+  with a `WWW-Authenticate` header names the scope that's missing.
+- The API's own metadata is at `/.well-known/oauth-protected-resource/api`. With multiple
+  organizations, the organization's slug goes before `/api`.
 - Only the authorization code flow is supported. PKCE with `S256` is always required.
 - Access tokens are valid for an hour by default. Every use of a refresh token
   returns a new one. Using a refresh token twice revokes the access altogether, so

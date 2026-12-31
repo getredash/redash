@@ -10,6 +10,8 @@ of API keys:
 - User API Key: has the same permissions as the user who owns it. Can be found on a user profile page.
 - Query API Key: has access only to the query and its results. Can be found on the query page.
 
+Applications can also use [OAuth](/help/open-source/admin-guide/oauth-server/) to access the API on behalf of their users, if your administrator enabled it.
+
 Whenever possible we recommend using a Query API key.
 
 ## Accessing with Python
