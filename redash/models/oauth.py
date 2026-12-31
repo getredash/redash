@@ -154,8 +154,15 @@ class OAuthGrant(db.Model):
                 db.and_(OAuthToken.refresh_expires_at > now, OAuthToken.refresh_used_at.is_(None)),
             ),
         )
-        return cls.query.join(cls.client).filter(
-            cls.revoked_at.is_(None), OAuthClient.disabled_at.is_(None), tokens.exists()
+        return (
+            cls.query.join(cls.client)
+            .join(cls.user)
+            .filter(
+                cls.revoked_at.is_(None),
+                OAuthClient.disabled_at.is_(None),
+                User.disabled_at.is_(None),
+                tokens.exists(),
+            )
         )
 
     @property

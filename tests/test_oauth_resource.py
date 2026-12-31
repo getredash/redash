@@ -207,6 +207,11 @@ class TestAuthentication(OAuthResourceTestCase):
         headers = {"Authorization": "Bearer redash_oat_unknown"}
         self.assertInvalidToken(app.test_client().post(path, headers=headers, json={"query": "select 1"}))
 
+    def test_rejected_requests_are_measured(self):
+        with patch("redash.metrics.request.statsd_client.timing") as timing:
+            self.assertInvalidToken(self.api("GET", "/api/queries", "redash_oat_unknown"))
+        self.assertEqual(timing.call_args.args[0], "requests.queries.get")
+
     def test_expired_token_doesnt_prevent_refreshing(self):
         tokens = self.get_tokens()
         OAuthToken.query.update({"access_expires_at": utcnow()})

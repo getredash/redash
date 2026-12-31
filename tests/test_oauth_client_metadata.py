@@ -142,8 +142,10 @@ class TestFetch(TestCase):
         self.assertEqual(self.fetch(), b"{}")
 
     def test_private_addresses_are_blocked(self):
-        with self.assertRaises(UnacceptableAddressException):
-            oauth_client_metadata._fetch(self.url)
+        # Allows the port, so that it's the address that's blocked.
+        with patch("redash.utils.ssrf.ALLOWED_PORTS", {self.server.server_port}):
+            with self.assertRaises(UnacceptableAddressException):
+                oauth_client_metadata._fetch(self.url)
         self.assertEqual(self.paths, [])
 
     def test_redirects_arent_followed(self):

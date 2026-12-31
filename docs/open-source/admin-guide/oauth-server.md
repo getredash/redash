@@ -25,10 +25,14 @@ upgrade.
 
 If Redash is behind a proxy that requires users to sign in, applications also need to
 reach `/api`, `/oauth/token`, `/oauth/revoke`,
-`/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`
-without going through that sign in. With multiple organizations, use the addresses
-listed at `/.well-known/oauth-authorization-server/<organization slug>` instead, and
-`/<organization slug>/api`.
+`/.well-known/oauth-authorization-server` and
+`/.well-known/oauth-protected-resource/api` without going through that sign in. With
+multiple organizations, these are different for each one:
+
+- `/<organization slug>/api`, `/<organization slug>/oauth/token` and
+  `/<organization slug>/oauth/revoke`
+- `/.well-known/oauth-authorization-server/<organization slug>`
+- `/.well-known/oauth-protected-resource/<organization slug>/api`
 
 ## Connecting applications
 

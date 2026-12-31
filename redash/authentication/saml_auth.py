@@ -24,6 +24,7 @@ inline_metadata_template = """<?xml version="1.0" encoding="UTF-8"?><md:EntityDe
 
 
 RELAY_STATE_TTL = 60 * 60
+MAX_NEXT_PATH_LENGTH = 4096
 
 
 def save_next_path(next_path):
@@ -32,7 +33,11 @@ def save_next_path(next_path):
     The path itself could be longer than the 80 bytes that RelayState can have. Keeping it in the
     session doesn't work either, because the cookie might not be sent when coming back from the IdP.
     """
-    if not next_path:
+    if not next_path or len(next_path) > MAX_NEXT_PATH_LENGTH:
+        return ""
+    try:
+        next_path = get_next_path(next_path)
+    except ValueError:
         return ""
     relay_state = secrets.token_urlsafe(32)
     redis_connection.set(f"saml_relay_state:{relay_state}", next_path, ex=RELAY_STATE_TTL)
@@ -46,7 +51,7 @@ def pop_next_path(relay_state):
     key = f"saml_relay_state:{relay_state}"
     # Not GETDEL, which needs Redis 6.2.
     next_path, _ = redis_connection.pipeline().get(key).delete(key).execute()
-    return get_next_path(next_path) if next_path else None
+    return next_path
 
 
 def get_saml_client(org):

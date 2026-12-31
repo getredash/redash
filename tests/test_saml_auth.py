@@ -61,6 +61,10 @@ class TestNextPath(BaseTestCase):
         self.assertIsNone(self.start())
         self.assertEqual(self.finish(), self.index)
 
+    def test_ignores_unusable_next_path(self):
+        for path in ("http://[", "/" + "a" * 5000):
+            self.assertIsNone(self.start(next=path))
+
     def test_never_leaves_the_site(self):
         self.assertEqual(self.finish(self.start(next="https://evil.example.com/path")), "/path")
         self.assertEqual(self.finish("https://evil.example.com/path"), self.index)

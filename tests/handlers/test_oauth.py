@@ -56,6 +56,7 @@ class TestClients(OAuthResourceTestCase):
         self.create_client(org=self.factory.create_org(), client_id="other")
         for user in (self.factory.user, self.factory.user, self.factory.create_user()):
             self.create_token(user=user)
+        self.create_token(user=self.factory.create_user(disabled_at=utcnow()))
         self.create_token(user=self.factory.create_user(), access_expires_at=utcnow(), refresh_expires_at=utcnow())
 
         (client,) = self.make_request("get", "/api/oauth/clients", user=self.factory.create_admin()).json
