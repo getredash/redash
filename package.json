@@ -102,7 +102,6 @@
     "atob": "^2.1.2",
     "babel-jest": "^30.5.2",
     "babel-loader": "^10.1.1",
-    "babel-plugin-istanbul": "^8.0.0",
     "babel-plugin-polyfill-corejs3": "^1.0.0",
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.5",
@@ -138,6 +137,11 @@
   "jest": {
     "testEnvironment": "jsdom",
     "rootDir": "./client",
+    "collectCoverageFrom": [
+      "app/**/*.{js,jsx,ts,tsx}",
+      "!**/*.d.ts",
+      "!**/*.test.*"
+    ],
     "transform": {
       "[\\\\/]node_modules[\\\\/].+\\.m?js$": [
         "<rootDir>/../node_modules/babel-jest",

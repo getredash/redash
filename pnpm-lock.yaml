@@ -181,9 +181,6 @@ importers:
       babel-loader:
         specifier: ^10.1.1
         version: 10.1.1(@babel/core@8.0.6)(webpack@5.111.1)
-      babel-plugin-istanbul:
-        specifier: ^8.0.0
-        version: 8.0.0
       babel-plugin-polyfill-corejs3:
         specifier: ^1.0.0
         version: 1.0.0(@babel/core@8.0.6)
@@ -426,9 +423,6 @@ importers:
       babel-loader:
         specifier: ^10.1.1
         version: 10.1.1(@babel/core@8.0.6)(webpack@5.111.1)
-      babel-plugin-istanbul:
-        specifier: ^8.0.0
-        version: 8.0.0
       babel-plugin-module-resolver:
         specifier: ^5.0.3
         version: 5.0.3

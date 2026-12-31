@@ -16,10 +16,5 @@
         }
       }
     ]
-  ],
-  "env": {
-    "test": {
-      "plugins": ["istanbul"]
-    }
-  }
+  ]
 }

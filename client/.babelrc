@@ -7,10 +7,5 @@
   "plugins": [
     "@babel/plugin-transform-class-properties",
     ["polyfill-corejs3", { "method": "usage-global", "version": "3.50" }]
-  ],
-  "env": {
-    "test": {
-      "plugins": ["istanbul"]
-    }
-  }
+  ]
 }

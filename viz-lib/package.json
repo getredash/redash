@@ -55,7 +55,6 @@
     "antd": "4.24.16",
     "babel-jest": "^30.5.2",
     "babel-loader": "^10.1.1",
-    "babel-plugin-istanbul": "^8.0.0",
     "babel-plugin-module-resolver": "^5.0.3",
     "css-loader": "^7.1.5",
     "jest": "^30.5.2",
@@ -105,6 +104,11 @@
   },
   "jest": {
     "rootDir": "./src",
+    "collectCoverageFrom": [
+      "**/*.{js,jsx,ts,tsx}",
+      "!**/*.d.ts",
+      "!**/*.test.*"
+    ],
     "testEnvironment": "jsdom",
     "transform": {
       "[\\\\/]node_modules[\\\\/].+\\.m?js$": [
