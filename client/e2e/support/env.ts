@@ -36,6 +36,12 @@ export const PUBLIC_JSON_URL = env.E2E_PUBLIC_JSON_URL || "https://jsonplacehold
 export const PUBLIC_CSV_URL =
   env.E2E_PUBLIC_CSV_URL || "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv";
 
+/**
+ * How the sample application (oauth-client.ts) identifies itself to Redash: the public address of a document that
+ * describes it. This one is of Claude Code, and allows sending users back to any port of this computer.
+ */
+export const OAUTH_CLIENT_ID = env.E2E_OAUTH_CLIENT_ID || "https://claude.ai/oauth/claude-code-client-metadata";
+
 /** Data sources created by the setup project. Tests must not edit or delete them. */
 export const DATA_SOURCES = {
   postgres: "E2E PostgreSQL",

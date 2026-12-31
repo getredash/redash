@@ -38,6 +38,7 @@ class TestClient(FlaskClient):
         # otherwise reuse the user loaded by the first one.
         if has_app_context():
             g.pop("_login_user", None)
+            g.pop("oauth_token", None)
         return super().open(*args, **kwargs)
 
 

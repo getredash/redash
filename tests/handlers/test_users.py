@@ -214,6 +214,18 @@ class TestUserListGet(BaseTestCase):
         )
 
 
+class TestCurrentUserResource(BaseTestCase):
+    def test_returns_only_basic_details(self):
+        user = self.factory.user
+        rv = self.make_request("get", "/api/users/me")
+        self.assertEqual(rv.json, {"id": user.id, "name": user.name, "email": user.email})
+
+    def test_doesnt_accept_dashboard_api_key(self):
+        api_key = self.factory.create_api_key(object=self.factory.create_dashboard()).api_key
+        rv = self.make_request("get", f"/api/users/me?api_key={api_key}", user=False)
+        self.assertEqual(rv.status_code, 403)
+
+
 class TestUserResourceGet(BaseTestCase):
     def test_returns_api_key_for_your_own_user(self):
         rv = self.make_request("get", "/api/users/{}".format(self.factory.user.id))

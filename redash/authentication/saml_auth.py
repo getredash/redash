@@ -1,4 +1,5 @@
 import logging
+import secrets
 
 from flask import Blueprint, flash, redirect, request, url_for
 from saml2 import BINDING_HTTP_POST, BINDING_HTTP_REDIRECT, entity
@@ -7,9 +8,10 @@ from saml2.config import Config as Saml2Config
 from saml2.saml import NAMEID_FORMAT_TRANSIENT
 from saml2.sigver import get_xmlsec_binary
 
-from redash import settings
+from redash import redis_connection, settings
 from redash.authentication import (
     create_and_login_user,
+    get_next_path,
     logout_and_redirect_to_index,
 )
 from redash.authentication.org_resolving import current_org
@@ -19,6 +21,37 @@ from redash.utils import mustache_render
 logger = logging.getLogger("saml_auth")
 blueprint = Blueprint("saml_auth", __name__)
 inline_metadata_template = """<?xml version="1.0" encoding="UTF-8"?><md:EntityDescriptor entityID="{{entity_id}}" xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"><md:IDPSSODescriptor WantAuthnRequestsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"><md:KeyDescriptor use="signing"><ds:KeyInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:X509Data><ds:X509Certificate>{{x509_cert}}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></md:KeyDescriptor><md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="{{sso_url}}"/><md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="{{sso_url}}"/></md:IDPSSODescriptor></md:EntityDescriptor>"""
+
+
+RELAY_STATE_TTL = 60 * 60
+MAX_NEXT_PATH_LENGTH = 4096
+
+
+def save_next_path(next_path):
+    """Returns a RelayState that leads to the path.
+
+    The path itself could be longer than the 80 bytes that RelayState can have. Keeping it in the
+    session doesn't work either, because the cookie might not be sent when coming back from the IdP.
+    """
+    if not next_path or len(next_path) > MAX_NEXT_PATH_LENGTH:
+        return ""
+    try:
+        next_path = get_next_path(next_path)
+    except ValueError:
+        return ""
+    relay_state = secrets.token_urlsafe(32)
+    redis_connection.set(f"saml_relay_state:{relay_state}", next_path, ex=RELAY_STATE_TTL)
+    return relay_state
+
+
+def pop_next_path(relay_state):
+    """The path for this RelayState, or None if it isn't ours: IdPs can send their own."""
+    if not relay_state:
+        return None
+    key = f"saml_relay_state:{relay_state}"
+    # Not GETDEL, which needs Redis 6.2.
+    next_path, _ = redis_connection.pipeline().get(key).delete(key).execute()
+    return next_path
 
 
 def get_saml_client(org):
@@ -141,9 +174,9 @@ def idp_initiated(org_slug=None):
         group_names = authn_response.ava.get("RedashGroups")
         user.update_group_assignments(group_names)
 
-    url = url_for("redash.index", org_slug=org_slug)
+    next_path = pop_next_path(request.form.get("RelayState"))
 
-    return redirect(url)
+    return redirect(next_path or url_for("redash.index", org_slug=org_slug))
 
 
 @blueprint.route(org_scoped_rule("/saml/login"))
@@ -157,7 +190,9 @@ def sp_initiated(org_slug=None):
     if nameid_format is None or nameid_format == "":
         nameid_format = NAMEID_FORMAT_TRANSIENT
 
-    _, info = saml_client.prepare_for_authenticate(nameid_format=nameid_format)
+    _, info = saml_client.prepare_for_authenticate(
+        nameid_format=nameid_format, relay_state=save_next_path(request.args.get("next"))
+    )
 
     redirect_url = None
     # Select the IdP URL to send the AuthN request to

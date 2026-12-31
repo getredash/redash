@@ -10,6 +10,7 @@ from rq.job import JobStatus
 from rq.timeouts import JobTimeoutException
 
 from redash import models
+from redash.authentication.oauth_resource import is_oauth_request
 from redash.models.parameterized_query import ParameterizedQuery
 from redash.permissions import has_access, view_only
 from redash.serializers.query_result import (
@@ -114,7 +115,8 @@ def serialize_query(
         "query": query.query_text,
         "query_hash": query.query_hash,
         "schedule": query.schedule,
-        "api_key": query.api_key,
+        # API keys would outlive the access that was given to an OAuth client.
+        "api_key": None if is_oauth_request() else query.api_key,
         "is_archived": query.is_archived,
         "is_draft": query.is_draft,
         "updated_at": query.updated_at,

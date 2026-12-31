@@ -62,6 +62,12 @@ def load_user(user_id_with_identity):
 
 
 def request_loader(request):
+    from redash.authentication.oauth_resource import has_oauth_credentials
+
+    # This also runs before authenticate_oauth_request, which takes care of these requests.
+    if has_oauth_credentials():
+        return None
+
     user = None
     if settings.AUTH_TYPE == "hmac":
         user = hmac_load_user_from_request(request)

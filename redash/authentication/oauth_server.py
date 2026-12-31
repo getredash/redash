@@ -7,16 +7,17 @@ Implements the authorization code flow of OAuth 2.1, along with:
 
 - PKCE (RFC 7636), always required and only with S256
 - Authorization server metadata (RFC 8414)
+- Protected resource metadata (RFC 9728), for the API
 - Token revocation (RFC 7009)
 - Resource indicators (RFC 8707)
 - Issuer identification (RFC 9207)
+- Clients that aren't registered in advance (see the oauth_client_metadata module)
 """
 
 import secrets
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from authlib.common.security import is_secure_transport
 from authlib.integrations.flask_oauth2 import AuthorizationServer
 from authlib.integrations.flask_oauth2.requests import FlaskOAuth2Payload
 from authlib.oauth2 import OAuth2Error
@@ -27,12 +28,23 @@ from authlib.oauth2.rfc7636 import CodeChallenge
 from authlib.oauth2.rfc9207 import IssuerParameter as _IssuerParameter
 from flask import Blueprint, abort, jsonify, render_template, request
 from flask_login import current_user
+from sqlalchemy.dialects.postgresql import insert
 
 from redash import settings
 from redash.authentication import (
     api_key_load_user_from_request,
     hmac_load_user_from_request,
     login_manager,
+)
+from redash.authentication.oauth_client_metadata import (
+    get_client_metadata,
+    is_client_metadata_url,
+)
+from redash.authentication.oauth_resource import (
+    ACCESS_TOKEN_PREFIX,
+    RESOURCE_METADATA_PATH,
+    get_api_resource,
+    get_issuer,
 )
 from redash.authentication.org_resolving import current_org
 from redash.handlers.base import org_scoped_rule, record_event
@@ -46,9 +58,9 @@ from redash.models.oauth import (
     is_loopback_redirect_uri,
 )
 from redash.security import csrf, talisman
+from redash.settings.helpers import is_secure_public_address
 from redash.utils import utcnow
 
-ACCESS_TOKEN_PREFIX = "redash_oat_"
 REFRESH_TOKEN_PREFIX = "redash_ort_"
 AUTHORIZATION_CODE_LIFETIME = timedelta(minutes=5)
 
@@ -67,16 +79,6 @@ class InvalidTargetError(OAuth2Error):
     description = "The requested resource is invalid or unknown"
 
 
-def get_issuer(org):
-    host = settings.HOST.rstrip("/")
-    return f"{host}/{org.slug}" if settings.MULTI_ORG else host
-
-
-def get_api_resource(org):
-    """Identifies the Redash API as the audience of a token."""
-    return f"{get_issuer(org)}/api"
-
-
 def get_requested_resource(oauth_request):
     """The resource a client asked for, or None if it didn't ask for a specific one."""
     values = oauth_request.payload.datalist.get("resource", [])
@@ -89,7 +91,34 @@ def get_requested_resource(oauth_request):
 
 
 def query_client(client_id):
-    return OAuthClient.get_enabled(client_id, current_org._get_current_object())
+    org = current_org._get_current_object()
+    # Only looks up the details of these clients when a signed in user is asked to approve one, so
+    # that others can't make Redash send requests.
+    if request.endpoint == "oauth_server.authorize" and is_client_metadata_url(client_id):
+        return get_client_from_metadata(client_id, org)
+    return OAuthClient.get_enabled(client_id, org)
+
+
+def get_client_from_metadata(client_id, org):
+    client = OAuthClient.query.filter(OAuthClient.org == org, OAuthClient.client_id == client_id).one_or_none()
+    if client is None:
+        # Only saved once a user approves it.
+        client = OAuthClient(org=org, client_id=client_id, scopes=list(settings.OAUTH_SERVER_SCOPES))
+    elif client.disabled_at is not None:
+        return None
+    metadata = get_client_metadata(client_id)
+    client.name = metadata["name"]
+    client.redirect_uris = metadata["redirect_uris"]
+    return client
+
+
+def save_client(client):
+    """Returns the saved client, which is another one if someone else approved it at the same time."""
+    if client.id is not None:
+        return client
+    values = {name: getattr(client, name) for name in ("client_id", "name", "redirect_uris", "scopes")}
+    db.session.execute(insert(OAuthClient).values(org_id=client.org.id, **values).on_conflict_do_nothing())
+    return OAuthClient.query.filter(OAuthClient.org == client.org, OAuthClient.client_id == client.client_id).one()
 
 
 def save_token(token, oauth_request):
@@ -280,17 +309,7 @@ def create_server(app):
 
 
 def check_settings():
-    parts = urlsplit(settings.HOST)
-    # Accessing the port validates it.
-    parts.port
-    if (
-        not is_secure_transport(settings.HOST)
-        or not parts.hostname
-        or "@" in parts.netloc
-        or parts.path.strip("/")
-        or parts.query
-        or parts.fragment
-    ):
+    if not is_secure_public_address(settings.HOST):
         raise ValueError(
             "REDASH_OAUTH_SERVER_ENABLED requires REDASH_HOST to be the public address of Redash: "
             "https://redash.example.com, or http://localhost for development."
@@ -315,6 +334,7 @@ def render_consent_page(grant, user):
     return render_template(
         "oauth_authorize.html",
         client=grant.client,
+        client_host=urlsplit(grant.client.client_id).netloc if grant.client.is_self_described else None,
         user=user,
         account=current_org.name if settings.MULTI_ORG else "Redash",
         scopes=[settings.OAUTH_SERVER_SCOPES[scope] for scope in grant.request.scope.split()],
@@ -331,6 +351,7 @@ def record_decision(grant, user, approved):
             "action": "authorize" if approved else "deny",
             "object_type": "oauth_client",
             "object_id": grant.client.id,
+            "client_id": grant.client.client_id,
             "client_name": grant.client.name,
             "scopes": grant.request.scope,
         },
@@ -363,6 +384,8 @@ def handle_authorization_request(server):
     # This form gives access to the user's account, so it always needs a valid token.
     csrf.protect()
     approved = request.form.get("decision") == "allow"
+    if approved:
+        grant.request.client = save_client(grant.client)
     response = server.create_authorization_response(grant_user=user if approved else None, grant=grant)
     record_decision(grant, user, approved)
     return response
@@ -384,7 +407,7 @@ def create_oauth_server_blueprint(app):
 
     @blueprint.after_request
     def prevent_caching(response):
-        if request.endpoint != "oauth_server.metadata":
+        if request.endpoint not in ("oauth_server.metadata", "oauth_server.resource_metadata"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -407,6 +430,18 @@ def create_oauth_server_blueprint(app):
                 "token_endpoint_auth_methods_supported": client_auth_methods,
                 "revocation_endpoint_auth_methods_supported": client_auth_methods,
                 "authorization_response_iss_parameter_supported": True,
+                "client_id_metadata_document_supported": True,
+            }
+        )
+
+    @blueprint.route(RESOURCE_METADATA_PATH + org_scoped_rule("/api"), methods=["GET"])
+    def resource_metadata(org_slug=None):
+        return jsonify(
+            {
+                "resource": get_api_resource(current_org),
+                "authorization_servers": [get_issuer(current_org)],
+                "scopes_supported": list(settings.OAUTH_SERVER_SCOPES),
+                "bearer_methods_supported": ["header"],
             }
         )
 

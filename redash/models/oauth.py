@@ -83,6 +83,11 @@ class OAuthClient(TimestampMixin, BelongsToOrgMixin, db.Model, ClientMixin):
         return cls.query.filter(cls.org == org, cls.client_id == client_id, cls.disabled_at.is_(None)).one_or_none()
 
     @property
+    def is_self_described(self):
+        """Whether the ID is the URL of the client's details, instead of one that an admin created."""
+        return self.client_id.startswith("https://")
+
+    @property
     def is_confidential(self):
         return self.client_secret_hash is not None
 
@@ -137,6 +142,27 @@ class OAuthGrant(db.Model):
     revoked_at = Column(db.DateTime(True), nullable=True)
 
     __tablename__ = "oauth_grants"
+
+    @classmethod
+    def connected(cls):
+        """Grants with tokens that still work, or that would if the client wasn't disabled."""
+        now = utcnow()
+        tokens = OAuthToken.query.filter(
+            OAuthToken.grant_id == cls.id,
+            db.or_(
+                OAuthToken.access_expires_at > now,
+                db.and_(OAuthToken.refresh_expires_at > now, OAuthToken.refresh_used_at.is_(None)),
+            ),
+        )
+        return (
+            cls.query.join(cls.client)
+            .join(cls.user)
+            .filter(
+                cls.revoked_at.is_(None),
+                User.disabled_at.is_(None),
+                tokens.exists(),
+            )
+        )
 
     @property
     def is_active(self):

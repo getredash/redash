@@ -1,5 +1,8 @@
 import base64
 import hashlib
+import os
+import subprocess
+import sys
 import threading
 from datetime import timedelta
 from unittest.mock import patch
@@ -22,6 +25,7 @@ from redash.models.oauth import (
     redirect_uri_matches,
     validate_redirect_uri,
 )
+from redash.settings.helpers import is_secure_public_address
 from redash.utils import utcnow
 from tests import BaseTestCase, authenticate_request
 from tests.test_migrations import run_migration
@@ -130,7 +134,13 @@ class OAuthServerTestCase(BaseTestCase):
 
 
 class TestDisabled(BaseTestCase):
-    def test_not_registered_by_default(self):
+    def setUp(self):
+        patcher = patch.object(settings, "OAUTH_SERVER_ENABLED", False)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        super().setUp()
+
+    def test_not_registered(self):
         self.assertNotIn("oauth_server", self.app.blueprints)
 
 
@@ -145,6 +155,32 @@ class TestCheckSettings(BaseTestCase):
         for host in ("https://", "https://:443", "https://redash.example.com:port", "https://user@example.com"):
             with patch.object(settings, "HOST", host), self.assertRaises(ValueError, msg=host):
                 check_settings()
+
+    def test_insecure_transport_setting_doesnt_allow_other_hosts(self):
+        # Signing in with OIDC over HTTP needs this setting. It mustn't turn on the OAuth server over HTTP as well.
+        with patch.dict(os.environ, {"AUTHLIB_INSECURE_TRANSPORT": "1"}):
+            for host in ("", "https://", "https://:443", "http://redash.example.com", "http://192.168.1.2:5000"):
+                self.assertFalse(is_secure_public_address(host), host)
+            for host in (HOST, "http://localhost:5001", "http://127.0.0.1:5001", "http://[::1]:5001"):
+                self.assertTrue(is_secure_public_address(host), host)
+
+    def test_enabled_by_default_with_a_suitable_host(self):
+        for host, enabled, expected in (
+            (HOST, None, "True"),
+            (HOST, "", "True"),
+            (HOST, "false", "False"),
+            (None, None, "False"),
+            ("http://redash.example.com", None, "False"),
+            # Fails to start, as the setting asks for something that can't work.
+            ("http://redash.example.com", "true", "True"),
+        ):
+            env = {k: v for k, v in os.environ.items() if k not in ("REDASH_HOST", "REDASH_OAUTH_SERVER_ENABLED")}
+            env.update(
+                {k: v for k, v in (("REDASH_HOST", host), ("REDASH_OAUTH_SERVER_ENABLED", enabled)) if v is not None}
+            )
+            code = "from redash import settings; print(settings.OAUTH_SERVER_ENABLED)"
+            output = subprocess.check_output([sys.executable, "-c", code], env=env, text=True)
+            self.assertEqual(output.splitlines()[-1], expected, (host, enabled))
 
     def test_lifetimes(self):
         for name in ("OAUTH_SERVER_ACCESS_TOKEN_LIFETIME", "OAUTH_SERVER_REFRESH_TOKEN_LIFETIME"):
@@ -200,6 +236,7 @@ class TestMetadata(OAuthServerTestCase):
         self.assertEqual(response.json["issuer"], self.issuer)
         self.assertEqual(response.json["token_endpoint"], f"{self.issuer}/oauth/token")
         self.assertEqual(response.json["code_challenge_methods_supported"], ["S256"])
+        self.assertIs(response.json["client_id_metadata_document_supported"], True)
 
     def test_ignores_host_header(self):
         response = self.client.get(

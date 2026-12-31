@@ -4,6 +4,7 @@ from funcy import partial, project
 from sqlalchemy.orm.exc import StaleDataError
 
 from redash import models
+from redash.authentication.oauth_resource import is_oauth_request
 from redash.handlers.base import (
     BaseResource,
     filter_by_tags,
@@ -185,7 +186,8 @@ class DashboardResource(BaseResource):
         response = DashboardSerializer(dashboard, with_widgets=True, user=self.current_user).serialize()
 
         api_key = models.ApiKey.get_by_object(dashboard)
-        if api_key:
+        # The public URL works without signing in, so it would outlive the application's access.
+        if api_key and not is_oauth_request():
             response["public_url"] = url_for(
                 "redash.public_dashboard",
                 token=api_key.api_key,
