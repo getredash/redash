@@ -13,15 +13,15 @@ import helper from "@/components/dynamic-form/dynamicFormHelper";
 import wrapSettingsTab from "@/components/SettingsWrapper";
 import PlainButton from "@/components/PlainButton";
 
-import DataSource, { IMG_ROOT } from "@/services/data-source";
+import DataSource, { getDataSourceLogo, IMG_ROOT } from "@/services/data-source";
 import { policy } from "@/services/policy";
 import recordEvent from "@/services/recordEvent";
 import routes from "@/services/routes";
 
 export function DataSourcesListComponent({ dataSources, onClickCreate }) {
   const items = dataSources.map((dataSource) => ({
-    title: dataSource.name,
-    imgSrc: `${IMG_ROOT}/${dataSource.type}.png`,
+    title: dataSource.unsupported ? `${dataSource.name} (unsupported)` : dataSource.name,
+    imgSrc: getDataSourceLogo(dataSource),
     href: `data_sources/${dataSource.id}`,
   }));
 

@@ -6,6 +6,11 @@ export const SCHEMA_NOT_SUPPORTED = 1;
 export const SCHEMA_LOAD_ERROR = 2;
 export const IMG_ROOT = "/static/images/db-logos";
 
+// Logos of removed query runners are removed as well, so unsupported data sources share a generic one
+export function getDataSourceLogo({ type, unsupported }) {
+  return unsupported ? "/static/images/unsupported-data-source.svg" : `${IMG_ROOT}/${type}.png`;
+}
+
 function mapSchemaColumnsToObject(columns) {
   return map(columns, (column) => (isObject(column) ? column : { name: column }));
 }

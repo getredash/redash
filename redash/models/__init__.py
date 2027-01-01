@@ -68,6 +68,7 @@ from redash.query_runner import (
     BaseQueryRunner,
     get_configuration_schema_for_query_runner_type,
     get_query_runner,
+    query_runners,
     with_ssh_tunnel,
 )
 from redash.utils import (
@@ -139,21 +140,32 @@ class DataSource(BelongsToOrgMixin, db.Model):
     def __hash__(self):
         return hash(self.id)
 
+    @property
+    def unsupported(self):
+        # The query runner was removed, disabled, or its dependencies aren't installed.
+        return self.type not in query_runners
+
     def to_dict(self, all=False, with_permissions_for=None):
+        query_runner = None if self.unsupported else self.query_runner
         d = {
             "id": self.id,
             "name": self.name,
             "type": self.type,
-            "syntax": self.query_runner.syntax,
+            "syntax": query_runner.syntax if query_runner else None,
             "paused": self.paused,
             "pause_reason": self.pause_reason,
-            "supports_auto_limit": self.query_runner.supports_auto_limit,
+            "supports_auto_limit": query_runner.supports_auto_limit if query_runner else False,
+            "unsupported": self.unsupported,
         }
 
         if all:
-            schema = get_configuration_schema_for_query_runner_type(self.type)
-            self.options.set_schema(schema)
-            d["options"] = self.options.to_dict(mask_secrets=True)
+            if self.unsupported:
+                # Without the configuration schema we can't tell which options are secrets, so don't return any.
+                d["options"] = {}
+            else:
+                schema = get_configuration_schema_for_query_runner_type(self.type)
+                self.options.set_schema(schema)
+                d["options"] = self.options.to_dict(mask_secrets=True)
             d["queue_name"] = self.queue_name
             d["scheduled_queue_name"] = self.scheduled_queue_name
             d["groups"] = self.groups

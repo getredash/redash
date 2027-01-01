@@ -6,7 +6,7 @@ export default function useQueryDataSources(query) {
   const [allDataSources, setAllDataSources] = useState([]);
   const [dataSourcesLoaded, setDataSourcesLoaded] = useState(false);
   const dataSources = useMemo(
-    () => filter(allDataSources, (ds) => !ds.view_only || ds.id === query.data_source_id),
+    () => filter(allDataSources, (ds) => !ds.unsupported && (!ds.view_only || ds.id === query.data_source_id)),
     [allDataSources, query.data_source_id]
   );
   const dataSource = useMemo(
