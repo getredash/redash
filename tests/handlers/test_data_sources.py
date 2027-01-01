@@ -125,6 +125,33 @@ class TestDataSourceResourcePost(BaseTestCase):
         self.assertEqual(data_source.name, new_name)
         self.assertEqual(data_source.options.to_dict(), new_options)
 
+    def test_updates_and_clears_query_time_limit(self):
+        admin = self.factory.create_admin()
+        data = {"name": "DS 1", "type": "pg", "options": {"dbname": "redash"}}
+
+        rv = self.make_request("post", self.path, data=dict(data, query_time_limit=45), user=admin)
+        self.assertEqual(rv.status_code, 200)
+        self.assertEqual(rv.json["query_time_limit"], 45)
+        self.assertEqual(DataSource.query.get(self.factory.data_source.id).query_time_limit, 45)
+
+        # omitting the field leaves it untouched, null clears it
+        rv = self.make_request("post", self.path, data=data, user=admin)
+        self.assertEqual(DataSource.query.get(self.factory.data_source.id).query_time_limit, 45)
+        rv = self.make_request("post", self.path, data=dict(data, query_time_limit=None), user=admin)
+        self.assertEqual(rv.status_code, 200)
+        self.assertIsNone(DataSource.query.get(self.factory.data_source.id).query_time_limit)
+
+    def test_rejects_invalid_query_time_limit(self):
+        admin = self.factory.create_admin()
+        for bad in (0, -5, "abc", 1.5, True, 2**31):
+            rv = self.make_request(
+                "post",
+                self.path,
+                data={"name": "DS 1", "type": "pg", "options": {"dbname": "redash"}, "query_time_limit": bad},
+                user=admin,
+            )
+            self.assertEqual(rv.status_code, 400, bad)
+
     def test_clears_databricks_schema_cache(self):
         admin = self.factory.create_admin()
         options = {
@@ -218,6 +245,18 @@ class TestDataSourceListResourcePost(BaseTestCase):
         self.assertEqual(rv.status_code, 200)
 
         self.assertIsNotNone(DataSource.query.get(rv.json["id"]))
+
+    def test_creates_data_source_with_query_time_limit(self):
+        admin = self.factory.create_admin()
+        rv = self.make_request(
+            "post",
+            "/api/data_sources",
+            data={"name": "DS 1", "type": "pg", "options": {"dbname": "redash"}, "query_time_limit": 30},
+            user=admin,
+        )
+
+        self.assertEqual(rv.status_code, 200)
+        self.assertEqual(DataSource.query.get(rv.json["id"]).query_time_limit, 30)
 
 
 class TestDataSourcePausePost(BaseTestCase):

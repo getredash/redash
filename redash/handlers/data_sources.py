@@ -66,6 +66,8 @@ class DataSourceResource(BaseResource):
 
         data_source.type = req["type"]
         data_source.name = req["name"]
+        if "query_time_limit" in req:
+            data_source.query_time_limit = _parse_query_time_limit(req["query_time_limit"])
         models.db.session.add(data_source)
 
         try:
@@ -101,6 +103,15 @@ class DataSourceResource(BaseResource):
         )
 
         return make_response("", 204)
+
+
+def _parse_query_time_limit(value):
+    """Return a positive int number of seconds, or None for "no limit"."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= 2**31 - 1:
+        abort(400, message="query_time_limit must be a positive integer (seconds) or null.")
+    return value
 
 
 class DataSourceListResource(BaseResource):
@@ -148,7 +159,11 @@ class DataSourceListResource(BaseResource):
 
         try:
             datasource = models.DataSource.create_with_group(
-                org=self.current_org, name=req["name"], type=req["type"], options=config
+                org=self.current_org,
+                name=req["name"],
+                type=req["type"],
+                options=config,
+                query_time_limit=_parse_query_time_limit(req.get("query_time_limit")),
             )
 
             models.db.session.commit()
