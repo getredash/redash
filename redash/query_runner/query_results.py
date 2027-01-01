@@ -29,17 +29,38 @@ class CreateTableError(Exception):
     pass
 
 
+# Keep quoted text and parameter values intact: e.g. the two dashes in
+# param_query_1_{name=a--b} don't start a SQLite comment.
+# Consume unfinished brackets and parameters to EOF so the scan never restarts inside them.
+_SQL_COMMENTS = re.compile(
+    r"""
+    ('[^']*' | "[^"]*" | `[^`]*` | \[[^]]*(?:]|\Z) | param_query_\d+_{[^}]*(?:}|\Z))
+    | --[^\n]*
+    | /\*.*?(?:\*/|\Z)
+    """,
+    re.IGNORECASE | re.DOTALL | re.VERBOSE,
+)
+
+
+def _without_comments(query):
+    if "--" not in query and "/*" not in query:
+        return query
+
+    # SQLite treats comments as whitespace, including in FROM/* ... */query_1.
+    return _SQL_COMMENTS.sub(lambda match: match[1] or " ", query)
+
+
 def extract_query_params(query):
-    return re.findall(r"(?:join|from)\s+param_query_(\d+)_{([^}]+)}", query, re.IGNORECASE)
+    return re.findall(r"(?:join|from)\s+param_query_(\d+)_{([^}]+)}", _without_comments(query), re.IGNORECASE)
 
 
 def extract_query_ids(query):
-    queries = re.findall(r"(?:join|from)\s+query_(\d+)", query, re.IGNORECASE)
+    queries = re.findall(r"(?:join|from)\s+query_(\d+)", _without_comments(query), re.IGNORECASE)
     return [int(q) for q in queries]
 
 
 def extract_cached_query_ids(query):
-    queries = re.findall(r"(?:join|from)\s+cached_query_(\d+)", query, re.IGNORECASE)
+    queries = re.findall(r"(?:join|from)\s+cached_query_(\d+)", _without_comments(query), re.IGNORECASE)
     return [int(q) for q in queries]
 
 
