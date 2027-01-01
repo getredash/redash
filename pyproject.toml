@@ -63,7 +63,7 @@ dependencies = [
     "sqlalchemy==2.0.54",
     "sqlalchemy-searchable==2.2.0",
     "sqlalchemy-utils==0.42.1",
-    "sqlparse==0.6.0",
+    "sqlparse==0.6.1",
     "sshtunnel==0.4.0",
     "statsd==4.0.1",
     "supervisor==4.3.0",
