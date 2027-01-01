@@ -15,17 +15,16 @@ logger = logging.getLogger(__name__)
 pandas_installed = find_spec("pandas") and find_spec("numpy")
 
 if pandas_installed:
-    import numpy as np
     import pandas as pd
 
     def get_column_types_from_dataframe(df: pd.DataFrame) -> list:
         columns = []
         for column_name, column_type in df.dtypes.items():
-            if column_type in (np.bool_,):
+            if pd.api.types.is_bool_dtype(column_type):
                 redash_type = TYPE_BOOLEAN
-            elif column_type in (np.int64, np.int32):
+            elif pd.api.types.is_integer_dtype(column_type):
                 redash_type = TYPE_INTEGER
-            elif column_type in (np.float64,):
+            elif pd.api.types.is_float_dtype(column_type):
                 redash_type = TYPE_FLOAT
             # pandas 3 no longer always stores datetimes with nanosecond resolution.
             elif pd.api.types.is_datetime64_dtype(column_type):
