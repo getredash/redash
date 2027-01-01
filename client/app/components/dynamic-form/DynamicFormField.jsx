@@ -39,6 +39,7 @@ export const FieldType = PropTypes.shape({
   content: PropTypes.node,
   mode: PropTypes.string,
   required: PropTypes.bool,
+  allowClear: PropTypes.bool,
   extra: PropTypes.bool,
   readOnly: PropTypes.bool,
   autoFocus: PropTypes.bool,

@@ -11,6 +11,7 @@ function orderedInputs(properties, order, targetOptions) {
       type: properties[key].type,
       placeholder: isNil(properties[key].default) ? null : properties[key].default.toString(),
       required: properties[key].required,
+      allowClear: properties[key].allowClear,
       extra: properties[key].extra,
       initialValue: targetOptions[key],
     };
