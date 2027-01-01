@@ -40,6 +40,12 @@ from redash.models.base import (
 )
 from redash.models.changes import Change, ChangeTrackingMixin  # noqa
 from redash.models.mixins import BelongsToOrgMixin, TimestampMixin
+from redash.models.oauth import (  # noqa: F401
+    OAuthAuthorizationCode,
+    OAuthClient,
+    OAuthGrant,
+    OAuthToken,
+)
 from redash.models.organizations import Organization
 from redash.models.parameterized_query import (
     InvalidParameterError,

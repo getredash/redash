@@ -1,0 +1,32 @@
+{% extends "layouts/signed_out.html" %}
+
+{% block title %}Connect {{ client.name }} to Redash{% endblock %}
+
+{% block content %}
+<div class="fixed-width-page">
+  <div class="bg-white tiled">
+    <p><strong>{{ client.name }}</strong> wants to access <strong>{{ account }}</strong> as <strong>{{ user.email }}</strong>. It will be able to:</p>
+    <ul data-test="OAuthScopes">
+      {% for scope in scopes %}
+        <li>{{ scope }}</li>
+      {% endfor %}
+    </ul>
+    <p>It can only do what your own permissions allow.</p>
+
+    {% if is_local %}
+      <div class="alert alert-warning" role="alert">
+        You will be sent to an application on this computer (<strong>{{ redirect_host }}</strong>). Continue only if you just started connecting it yourself.
+      </div>
+    {% else %}
+      <p>You will be sent to <strong>{{ redirect_host }}</strong>.</p>
+    {% endif %}
+
+    {# No action: the authorization request is in the query string, which has to be kept. #}
+    <form role="form" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <button type="submit" name="decision" value="allow" class="btn btn-primary btn-block m-t-25" data-test="OAuthAllow">Allow</button>
+      <button type="submit" name="decision" value="deny" class="btn btn-default btn-block" data-test="OAuthDeny">Cancel</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

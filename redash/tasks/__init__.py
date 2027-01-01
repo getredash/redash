@@ -1,6 +1,7 @@
 from redash.tasks.alerts import check_alerts_for_query
 from redash.tasks.failure_report import send_aggregated_errors
 from redash.tasks.general import (
+    cleanup_oauth_data,
     record_event,
     send_mail,
     sync_user_details,

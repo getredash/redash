@@ -3,6 +3,7 @@ from flask_mail import Message
 
 from redash import mail, models, settings
 from redash.models import users
+from redash.models.oauth import delete_expired_oauth_data
 from redash.query_runner import NotSupported
 from redash.tasks.worker import Queue
 from redash.version_check import run_version_check
@@ -90,3 +91,7 @@ def get_schema(data_source_id, refresh):
 
 def sync_user_details():
     users.sync_last_active_at()
+
+
+def cleanup_oauth_data():
+    delete_expired_oauth_data()

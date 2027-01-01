@@ -164,6 +164,22 @@ OIDC_ENABLED = bool(OIDC_CLIENT_ID and OIDC_CLIENT_SECRET and OIDC_ISSUER_URL)
 OIDC_SCOPE = os.environ.get("REDASH_OIDC_SCOPE", "openid email profile")
 OIDC_SCHEME_OVERRIDE = os.environ.get("REDASH_OIDC_SCHEME_OVERRIDE", "")
 
+# Lets other applications get access to Redash with OAuth, once a user approves them (Redash is
+# the authorization server). Requires REDASH_HOST. Unrelated to signing in to Redash with Google or OIDC.
+OAUTH_SERVER_ENABLED = parse_boolean(os.environ.get("REDASH_OAUTH_SERVER_ENABLED", "false"))
+# In seconds:
+OAUTH_SERVER_ACCESS_TOKEN_LIFETIME = int(os.environ.get("REDASH_OAUTH_SERVER_ACCESS_TOKEN_LIFETIME", 60 * 60))
+OAUTH_SERVER_REFRESH_TOKEN_LIFETIME = int(
+    os.environ.get("REDASH_OAUTH_SERVER_REFRESH_TOKEN_LIFETIME", 60 * 60 * 24 * 30)
+)
+# Scopes and how they're described to the user who is asked to approve them.
+OAUTH_SERVER_SCOPES = {
+    "read": "View queries, dashboards, alerts, query results and data source schemas",
+    "execute": "Run queries, which can also change data if the data source allows it",
+    "write": "Create and change queries, dashboards and alerts",
+}
+OAUTH_SERVER_DEFAULT_SCOPE = "read"
+
 # If Redash is behind a proxy it might sometimes receive a X-Forwarded-Proto of HTTP
 # even if your actual Redash URL scheme is HTTPS. This will cause Flask to build
 # the SAML redirect URL incorrect thus failing auth. This is especially common if

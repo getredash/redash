@@ -8,7 +8,11 @@ from rq_scheduler import Scheduler
 
 from redash import rq_redis_connection, settings
 from redash.tasks.failure_report import send_aggregated_errors
-from redash.tasks.general import sync_user_details, version_check
+from redash.tasks.general import (
+    cleanup_oauth_data,
+    sync_user_details,
+    version_check,
+)
 from redash.tasks.queries import (
     cleanup_query_results,
     empty_schedules,
@@ -84,6 +88,9 @@ def periodic_job_definitions():
 
     if settings.QUERY_RESULTS_CLEANUP_ENABLED:
         jobs.append({"func": cleanup_query_results, "interval": timedelta(minutes=5)})
+
+    if settings.OAUTH_SERVER_ENABLED:
+        jobs.append({"func": cleanup_oauth_data, "interval": timedelta(days=1)})
 
     # Add your own custom periodic jobs in your dynamic_settings module.
     jobs.extend(settings.dynamic_settings.periodic_jobs() or [])

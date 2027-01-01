@@ -241,6 +241,7 @@ def logout_and_redirect_to_index():
 def init_app(app):
     from redash.authentication import ldap_auth, remote_user_auth, saml_auth
     from redash.authentication.google_oauth import create_google_oauth_blueprint
+    from redash.authentication.oauth_server import create_oauth_server_blueprint
     from redash.authentication.oidc import create_oidc_blueprint
 
     login_manager.init_app(app)
@@ -265,6 +266,11 @@ def init_app(app):
         if blueprint:
             csrf.exempt(blueprint)
             app.register_blueprint(blueprint)
+
+    # Not in the list above, because its consent form does need CSRF protection.
+    oauth_server_blueprint = create_oauth_server_blueprint(app)
+    if oauth_server_blueprint:
+        app.register_blueprint(oauth_server_blueprint)
 
     user_logged_in.connect(log_user_logged_in)
     login_manager.request_loader(request_loader)
