@@ -1,4 +1,5 @@
 import logging
+import re
 
 from redash.query_runner import (
     BaseSQLQueryRunner,
@@ -15,6 +16,49 @@ try:
     enabled = True
 except ImportError:
     enabled = False
+
+
+def server_with_port(server, port):
+    """Return the ODBC ``Server`` value with the port appended.
+
+    Microsoft's ODBC Driver for SQL Server has no separate ``Port``
+    connection-string keyword; the port must be appended to the server
+    name after a comma (``Server=host,51563``). A ``Port=`` keyword is
+    silently ignored, so connections to non-default ports fail.
+
+    Servers that already carry a port (the previous workaround of
+    entering ``host,port`` in the server field) are left unchanged.
+    """
+    if not server or not port:
+        return server
+
+    if re.search(r",\s*\d+\s*$", server):
+        return server
+
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        return server
+
+    return "{},{}".format(server, port)
+
+
+def build_connection_string(configuration):
+    connection_params = {
+        "Driver": "{ODBC Driver 18 for SQL Server}",
+        "Server": server_with_port(configuration.get("server"), configuration.get("port", 1433)),
+        "Database": configuration["db"],
+        "Uid": configuration.get("user", ""),
+        "Pwd": configuration.get("password", ""),
+    }
+
+    if configuration.get("use_ssl", False):
+        connection_params["Encrypt"] = "YES"
+        connection_params["TrustServerCertificate"] = "NO" if configuration.get("verify_ssl") else "YES"
+    else:
+        connection_params["Encrypt"] = "NO"
+
+    return ";".join("{}={}".format(key, value) for key, value in connection_params.items())
 
 
 class SQLServerODBC(BaseSQLQueryRunner):
@@ -114,35 +158,7 @@ class SQLServerODBC(BaseSQLQueryRunner):
         connection = None
 
         try:
-            server = self.configuration.get("server")
-            user = self.configuration.get("user", "")
-            password = self.configuration.get("password", "")
-            db = self.configuration["db"]
-            port = self.configuration.get("port", 1433)
-
-            connection_params = {
-                "Driver": "{ODBC Driver 18 for SQL Server}",
-                "Server": server,
-                "Port": port,
-                "Database": db,
-                "Uid": user,
-                "Pwd": password,
-            }
-
-            if self.configuration.get("use_ssl", False):
-                connection_params["Encrypt"] = "YES"
-
-                if not self.configuration.get("verify_ssl"):
-                    connection_params["TrustServerCertificate"] = "YES"
-                else:
-                    connection_params["TrustServerCertificate"] = "NO"
-            else:
-                connection_params["Encrypt"] = "NO"
-
-            def fn(k):
-                return "{}={}".format(k, connection_params[k])
-
-            connection_string = ";".join(list(map(fn, connection_params)))
+            connection_string = build_connection_string(self.configuration)
 
             connection = pyodbc.connect(connection_string)
             cursor = connection.cursor()
