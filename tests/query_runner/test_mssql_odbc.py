@@ -21,6 +21,32 @@ def test_server_with_port_supports_named_instance():
     assert server_with_port(r"sqlserver.domain.com\SQLEXPRESS", 51563) == r"sqlserver.domain.com\SQLEXPRESS,51563"
 
 
+def test_server_with_port_keeps_existing_port_in_braces():
+    # ODBC values may be brace-quoted; "{host,port}" already carries a
+    # port and must not gain a second one after the closing brace.
+    assert server_with_port("{sqlserver.domain.com,51563}", 1433) == "{sqlserver.domain.com,51563}"
+
+
+def test_server_with_port_appends_inside_braces():
+    assert server_with_port("{sqlserver.domain.com}", 51563) == "{sqlserver.domain.com,51563}"
+
+
+def test_server_with_port_named_instance_default_port_preserves_discovery():
+    # Appending the default port to a named instance would bypass SQL
+    # Server Browser discovery of the instance's actual (dynamic) port.
+    # The schema default of 1433 must not be forced onto it; an explicit
+    # non-default port still is (see test above).
+    assert server_with_port(r"sqlserver.domain.com\SQLEXPRESS", 1433) == r"sqlserver.domain.com\SQLEXPRESS"
+
+
+def test_server_with_port_rejects_fractional_port():
+    # The schema declares port as "number", so 51563.5 can arrive; it must
+    # be rejected rather than silently truncated to 51563.
+    assert server_with_port("sqlserver.domain.com", 51563.5) == "sqlserver.domain.com"
+    assert server_with_port("sqlserver.domain.com", "51563.5") == "sqlserver.domain.com"
+    assert server_with_port("sqlserver.domain.com", 51563.0) == "sqlserver.domain.com,51563"
+
+
 def test_server_with_port_handles_missing_values():
     assert server_with_port("sqlserver.domain.com", None) == "sqlserver.domain.com"
     assert server_with_port(None, 51563) is None
@@ -55,6 +81,22 @@ def test_build_connection_string_defaults_to_port_1433():
     )
 
     assert "Server=sqlserver.domain.com,1433" in connection_string
+
+
+def test_build_connection_string_named_instance_without_port():
+    # No configured port: do not force the 1433 default onto a named
+    # instance, so instance discovery keeps working.
+    connection_string = build_connection_string(
+        {
+            "server": r"sqlserver.domain.com\SQLEXPRESS",
+            "user": "user",
+            "password": "password",
+            "db": "database",
+        }
+    )
+
+    assert r"Server=sqlserver.domain.com\SQLEXPRESS;" in connection_string
+    assert ",1433" not in connection_string
 
 
 def test_build_connection_string_ssl_options():

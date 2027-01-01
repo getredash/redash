@@ -27,18 +27,35 @@ def server_with_port(server, port):
     silently ignored, so connections to non-default ports fail.
 
     Servers that already carry a port (the previous workaround of
-    entering ``host,port`` in the server field) are left unchanged.
+    entering ``host,port`` in the server field, optionally brace-quoted
+    as ``{host,port}``) are left unchanged.
+
+    A named instance (``host\\INSTANCE``) with the default port is also
+    left unchanged: appending ``,1433`` would bypass SQL Server Browser
+    discovery of the instance's actual port, which is how such
+    configurations connected when ``Port=`` was still being ignored.
+    An explicitly configured non-default port is appended as usual.
     """
     if not server or not port:
         return server
 
-    if re.search(r",\s*\d+\s*$", server):
+    if re.search(r",\s*\d+\s*}?\s*$", server):
+        return server
+
+    if isinstance(port, bool) or (isinstance(port, float) and not port.is_integer()):
         return server
 
     try:
         port = int(port)
     except (TypeError, ValueError):
         return server
+
+    if port == 1433 and "\\" in server:
+        return server
+
+    stripped = server.strip()
+    if stripped.startswith("{") and stripped.endswith("}"):
+        return stripped[:-1].rstrip() + ",{}".format(port) + "}"
 
     return "{},{}".format(server, port)
 
