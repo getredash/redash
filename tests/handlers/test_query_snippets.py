@@ -1,5 +1,5 @@
-from redash.models import QuerySnippet
-from tests import BaseTestCase
+from redash.models import Organization, QuerySnippet, db
+from tests import BaseTestCase, recorded_statements
 
 
 class TestQuerySnippetResource(BaseTestCase):
@@ -54,3 +54,17 @@ class TestQuerySnippetListResource(BaseTestCase):
         self.assertIn(snippet1.id, ids)
         self.assertIn(snippet2.id, ids)
         self.assertNotIn(snippet_diff_org.id, ids)
+
+    def test_loads_users_with_the_snippets(self):
+        for i in range(3):
+            self.factory.create_query_snippet(trigger=f"trigger {i}", user=self.factory.create_user())
+        org_id = self.factory.org.id
+        db.session.commit()
+        db.session.expunge_all()
+        org = db.session.get(Organization, org_id)
+
+        with recorded_statements() as statements:
+            snippets = [snippet.to_dict() for snippet in QuerySnippet.all(org=org)]
+
+        self.assertEqual(len(snippets), 3)
+        self.assertEqual(len(statements), 1, statements)

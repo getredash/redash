@@ -1002,7 +1002,10 @@ class Alert(TimestampMixin, BelongsToOrgMixin, db.Model):
     @classmethod
     def all(cls, group_ids):
         return (
-            cls.query.options(joinedload(Alert.user), joinedload(Alert.query_rel))
+            cls.query.options(
+                joinedload(Alert.user),
+                joinedload(Alert.query_rel).options(joinedload(Query.user), joinedload(Query.last_modified_by)),
+            )
             .join(Query)
             .join(DataSourceGroup, DataSourceGroup.data_source_id == Query.data_source_id)
             .filter(DataSourceGroup.group_id.in_(group_ids))
@@ -1499,7 +1502,7 @@ class QuerySnippet(TimestampMixin, db.Model, BelongsToOrgMixin):
 
     @classmethod
     def all(cls, org):
-        return cls.query.filter(cls.org == org)
+        return cls.query.options(joinedload(cls.user)).filter(cls.org == org)
 
     def to_dict(self):
         d = {
