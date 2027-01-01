@@ -1,9 +1,9 @@
 # Build Redash (backend) for Anthropic's OSS Scanner.
 # The scanner uses the repository root as the build context and audits /src offline, so everything the
-# tests need is installed here. This mirrors the project's own Dockerfile (python:3.13-slim-bookworm, uv,
+# tests need is installed here. This mirrors the project's own Dockerfile (python:3.13-slim-trixie, uv,
 # the main + all_ds + dev dependency groups) and adds a local PostgreSQL and Redis, which the test suite
 # needs. The frontend (client/) is not built; its source is still in /src for review.
-FROM python:3.13-slim-bookworm
+FROM python:3.13-slim-trixie
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
