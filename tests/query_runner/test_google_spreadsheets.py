@@ -6,7 +6,7 @@ from google.auth.exceptions import TransportError
 from gspread.exceptions import APIError
 from mock import MagicMock, patch
 
-from redash.query_runner import TYPE_DATETIME, TYPE_FLOAT
+from redash.query_runner import TYPE_DATETIME, TYPE_FLOAT, TYPE_INTEGER
 from redash.query_runner.google_spreadsheets import (
     TYPE_BOOLEAN,
     TYPE_STRING,
@@ -106,6 +106,26 @@ class TestParseWorksheet(TestCase):
         self.assertEqual("A", parsed["rows"][0]["Column"])
         self.assertEqual(True, parsed["rows"][0]["Another Column"])
         self.assertEqual(1, parsed["rows"][0]["Column1"])
+
+    def test_keeps_leading_zeros_when_first_row_has_them(self):
+        parsed = parse_worksheet([["ID", "Value"], ["0001", "4"], ["0002", "3"], ["A009", "9"], ["BBBB", "11"]])
+
+        self.assertEqual(["0001", "0002", "A009", "BBBB"], [row["ID"] for row in parsed["rows"]])
+        self.assertEqual([4, 3, 9, 11], [row["Value"] for row in parsed["rows"]])
+        self.assertEqual([TYPE_STRING, TYPE_INTEGER], [column["type"] for column in parsed["columns"]])
+
+    def test_keeps_leading_zeros_when_only_later_rows_have_them(self):
+        parsed = parse_worksheet([["ZIP"], ["10001"], ["02134"], ["00601"]])
+
+        self.assertEqual(["10001", "02134", "00601"], [row["ZIP"] for row in parsed["rows"]])
+        self.assertEqual(TYPE_STRING, parsed["columns"][0]["type"])
+
+    def test_zero_and_decimals_stay_numeric(self):
+        parsed = parse_worksheet([["Integer", "Float"], ["10", "1.5"], ["0", "0"], ["-3", "0.5"], ["", "-0.5"]])
+
+        self.assertEqual([TYPE_INTEGER, TYPE_FLOAT], [column["type"] for column in parsed["columns"]])
+        self.assertEqual([10, 0, -3, None], [row["Integer"] for row in parsed["rows"]])
+        self.assertEqual([1.5, 0.0, 0.5, -0.5], [row["Float"] for row in parsed["rows"]])
 
 
 class TestParseQuery(TestCase):

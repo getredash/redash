@@ -61,6 +61,10 @@ When you connect a Google Sheet with Redash, we load it in full. You can generat
 - Use the [Query Results Data Source](/help/user-guide/querying/query-results-data-source/) which allows you to query results from other queries.
 - Use [Google BigQuery's integration with Google Drive](https://cloud.google.com/blog/big-data/2016/05/bigquery-integrates-with-google-drive) to create a Google BigQuery external table based on the Google Spreadsheet.
 
+## A Note About Leading Zeros
+
+If any cell in a number column has leading zeros, such as the ZIP code `02134` or the ID `0001`, Redash loads the whole column as text so the zeros are kept.
+
 ## A Note About Dates
 
 Redash uses [Python-dateutil](https://dateutil.readthedocs.io/en/stable/) to parse dates from Google Spreadsheets. If you experience issues where Redash parses the date incorrectly, try adjusting the date formatting in your sheet to ISO8601 or one of the formats shown [here](https://dateutil.readthedocs.io/en/stable/examples.html#parse-examples).
