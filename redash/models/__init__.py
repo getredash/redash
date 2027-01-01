@@ -968,10 +968,12 @@ def next_state(op, value, threshold):
         else:
             value = str(value)
 
-    if op(value, threshold):
-        new_state = Alert.TRIGGERED_STATE
-    elif not value_is_number and op not in [OPERATORS.get("!="), OPERATORS.get("=="), OPERATORS.get("equals")]:
+    # Ordering a non-numeric value against the threshold would be a string comparison
+    # (for example "N/A" > "100" is true), so the result is unknown either way.
+    if not value_is_number and op not in [OPERATORS.get("!="), OPERATORS.get("=="), OPERATORS.get("equals")]:
         new_state = Alert.UNKNOWN_STATE
+    elif op(value, threshold):
+        new_state = Alert.TRIGGERED_STATE
     else:
         new_state = Alert.OK_STATE
 
