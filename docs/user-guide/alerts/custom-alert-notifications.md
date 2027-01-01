@@ -27,7 +27,7 @@ Any static content is valid, and you can also incorporate some built-in template
 - `ALERT_URL` - The alert page url (string).
 - `QUERY_NAME` - The correlated query name (string).
 - `QUERY_URL` - The correlated query page url (string).
-- `QUERY_RESULT_VALUE` - The query result value (string or number).
+- `QUERY_RESULT_VALUE` - The query result value (string or number). For a `row count` alert, the number of rows.
 - `QUERY_RESULT_ROWS` - The query result rows (value array).
 - `QUERY_RESULT_COLS` - The query result columns (string array).
 - `QUERY_RESULT_TABLE` - Query results formatted as two dimensional array of values.

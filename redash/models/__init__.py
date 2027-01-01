@@ -1016,6 +1016,11 @@ class Alert(TimestampMixin, BelongsToOrgMixin, db.Model):
         data = self.query_rel.latest_query_data.data if self.query_rel.latest_query_data else None
         new_state = self.UNKNOWN_STATE
 
+        if data and self.options.get("selector") == "count":
+            # The number of rows doesn't depend on a column, and an empty result counts as 0.
+            op = OPERATORS.get(self.options["op"], lambda v, t: False)
+            return next_state(op, len(data["rows"]), self.options["value"])
+
         if data and data["rows"] and self.options["column"] in data["rows"][0]:
             op = OPERATORS.get(self.options["op"], lambda v, t: False)
 
@@ -1058,8 +1063,10 @@ class Alert(TimestampMixin, BelongsToOrgMixin, db.Model):
         data = self.query_rel.latest_query_data.data
         host = base_url(self.query_rel.org)
 
-        col_name = self.options["column"]
-        if data["rows"] and col_name in data["rows"][0]:
+        col_name = self.options.get("column")
+        if self.options.get("selector") == "count":
+            result_value = len(data["rows"])
+        elif data["rows"] and col_name in data["rows"][0]:
             result_value = data["rows"][0][col_name]
         else:
             result_value = None

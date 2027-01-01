@@ -63,19 +63,24 @@ published and does not use parameters.
 
 Use the settings panel to configure your alert.
 
+- The **Selector** dropdown controls which value is evaluated: the value in the
+  first row (`first`), the smallest or largest value in the column (`min`,
+  `max`), or the number of rows the query returned (`row count`). A query that
+  returns no rows has a row count of 0.
 - The **Value column** dropdown controls which field of your query result will
-  be evaluated.
+  be evaluated. It is hidden for `row count`, which doesn't use a column.
 - The **Condition** dropdown controls the logical operation to be applied.
-- The **Threshold** text input will be compared against the _Value column_
-  using the _Condition_ you specify.
+- The **Threshold** text input will be compared against the _Value column_, or
+  against the row count, using the _Condition_ you specify. A `row count` alert
+  needs a number here.
 
 ![](/assets/images/docs/gitbook/alert_settings_V9.png)
 
 :::note
 
-If a target query returns multiple records, Redash Alerts only see the first
-one. As you change the Value Column setting, the current value of that field in
-the top row is shown beneath it.
+With the `first` selector, if a target query returns multiple records, Redash
+Alerts only see the first one. As you change the settings, the value that will
+be evaluated is shown beneath them.
 
 :::
 
@@ -120,7 +125,8 @@ To resume notifications again, click the vertical ellipsis menu and choose _Unmu
 - `TRIGGERED` means that on the most recent execution, the _Value Column_ in
   your target query met the _Condition_ and _Threshold_ you configured. If your
   alert checks whether "cats" is above 1500, your alert will be triggered as
-  long as "cats" is above 1500.
+  long as "cats" is above 1500. With the `row count` selector, the number of
+  rows is compared instead of a column, here and for `OK`.
 - `OK` means that on the most recent query execution, the _Value Column_ did not
   meet the _Condition_ and _Threshold_ you configured. This doesn't mean that
   the Alert was not triggered previously. If your "cats" value is now 1470 your
@@ -129,7 +135,8 @@ To resume notifications again, click the vertical ellipsis menu and choose _Unmu
   criteria. You will see this status immediately after creating your Alert until
   the query has executed. You will also see this status if there was no data in
   the query result or if the most recent query result doesn't include the _Value
-  Column_ you configured.
+  Column_ you configured. Neither applies to a `row count` alert: it evaluates a
+  result with no rows as 0.
 
 ## Notification Frequency
 

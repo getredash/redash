@@ -14,7 +14,10 @@ import Switch from "antd/lib/switch";
 import "./NotificationTemplate.less";
 
 function normalizeCustomTemplateData(alert, query, columnNames, resultValues) {
-  const topValue = !isEmpty(resultValues) ? head(resultValues)[alert.options.column] : null;
+  let topValue = !isEmpty(resultValues) ? head(resultValues)[alert.options.column] : null;
+  if (alert.options.selector === "count") {
+    topValue = resultValues.length;
+  }
 
   return {
     ALERT_STATUS: "TRIGGERED",
