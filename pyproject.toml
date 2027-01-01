@@ -137,7 +137,7 @@ all_ds = [
     "requests-aws-sign==0.1.6",
     "sasl>=0.4a1",
     "simple-salesforce==1.12.10",
-    "snowflake-connector-python==4.7.5",
+    "snowflake-connector-python==4.8.1",
     "td-client==1.7.0",
     "thrift>=0.8.0",
     "thrift-sasl>=0.1.0",
