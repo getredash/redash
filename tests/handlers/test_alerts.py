@@ -2,9 +2,10 @@ import datetime
 
 from mock import patch
 
-from redash.models import Alert, AlertSubscription, db
+from redash.models import Alert, AlertSubscription, Organization, db
+from redash.serializers import serialize_alert
 from redash.utils import utcnow
-from tests import BaseTestCase
+from tests import BaseTestCase, recorded_statements
 
 
 class TestAlertResourceGet(BaseTestCase):
@@ -205,6 +206,25 @@ class TestAlertListGet(BaseTestCase):
         alert_ids = [a["id"] for a in rv.json]
         self.assertIn(alert.id, alert_ids)
         self.assertNotIn(alert2.id, alert_ids)
+
+    def test_loads_users_with_the_alerts(self):
+        for _ in range(3):
+            query = self.factory.create_query(
+                user=self.factory.create_user(), last_modified_by=self.factory.create_user()
+            )
+            self.factory.create_alert(query_rel=query, user=self.factory.create_user())
+        group_ids = self.factory.user.group_ids
+        org_id = self.factory.org.id
+        db.session.commit()
+        db.session.expunge_all()
+        # A request has already loaded the organization.
+        org = db.session.get(Organization, org_id)  # noqa: F841
+
+        with recorded_statements() as statements:
+            alerts = [serialize_alert(alert) for alert in Alert.all(group_ids=group_ids)]
+
+        self.assertEqual(len(alerts), 3)
+        self.assertEqual(len(statements), 1, statements)
 
 
 class TestAlertListPost(BaseTestCase):

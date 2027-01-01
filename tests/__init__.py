@@ -20,6 +20,7 @@ os.environ["REDASH_ENFORCE_CSRF"] = "false"
 
 from flask import g, has_app_context  # noqa: E402
 from flask.testing import FlaskClient  # noqa: E402
+from sqlalchemy import event  # noqa: E402
 
 from redash import limiter, redis_connection  # noqa: E402
 from redash.app import create_app  # noqa: E402
@@ -54,6 +55,21 @@ def authenticated_user(c, user=None):
     authenticate_request(c, user)
 
     yield user
+
+
+@contextmanager
+def recorded_statements():
+    """Collect the SQL statements sent to the database inside the block."""
+    statements = []
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(db.engine, "before_cursor_execute", record)
+    try:
+        yield statements
+    finally:
+        event.remove(db.engine, "before_cursor_execute", record)
 
 
 class BaseTestCase(TestCase):
