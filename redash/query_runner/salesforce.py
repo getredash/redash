@@ -56,6 +56,12 @@ TYPES_MAP = dict(
     address=TYPE_STRING,
 )
 
+# simple-salesforce builds the token URL from the domain, so allow host labels only:
+# a value such as "example.com/x?" would otherwise send the client secret elsewhere.
+DOMAIN_PATTERN = re.compile(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*")
+
+CLIENT_CREDENTIALS_KEYS = ("client_id", "client_secret", "domain")
+
 # Query Runner for Salesforce SOQL Queries
 # For example queries, see:
 # https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_soql_select_examples.htm
@@ -77,14 +83,16 @@ class Salesforce(BaseQueryRunner):
                 "password": {"type": "string"},
                 "token": {"type": "string", "title": "Security Token"},
                 "sandbox": {"type": "boolean"},
+                "client_id": {"type": "string", "title": "Client ID (OAuth 2.0 Client Credentials)"},
+                "client_secret": {"type": "string", "title": "Client Secret"},
+                "domain": {"type": "string", "title": "My Domain (e.g. mycompany.my)"},
                 "api_version": {
                     "type": "string",
                     "title": "Salesforce API Version",
                     "default": DEFAULT_API_VERSION,
                 },
             },
-            "required": ["username", "password"],
-            "secret": ["password", "token"],
+            "secret": ["password", "token", "client_secret"],
         }
 
     def test_connection(self):
@@ -93,11 +101,41 @@ class Salesforce(BaseQueryRunner):
             raise Exception("Failed describing objects.")
         pass
 
+    def _uses_client_credentials(self):
+        missing = [key for key in CLIENT_CREDENTIALS_KEYS if not self.configuration.get(key)]
+        if 0 < len(missing) < len(CLIENT_CREDENTIALS_KEYS):
+            raise Exception("Missing Salesforce client credentials: {}".format(", ".join(missing)))
+        return not missing
+
     def _get_sf(self):
+        if self._uses_client_credentials():
+            domain = self.configuration["domain"]
+            if not DOMAIN_PATTERN.fullmatch(domain):
+                raise Exception("Invalid Salesforce domain: {}".format(domain))
+            # simple-salesforce only uses the client credentials flow for a My Domain and
+            # otherwise fails with an unrelated message about security tokens. It also appends
+            # ".salesforce.com" itself, so a full host name would never resolve.
+            if domain.lower() in ("login", "test") or domain.lower().endswith(".salesforce.com"):
+                raise Exception(
+                    "Client credentials need your My Domain without .salesforce.com (e.g. mycompany.my), not {}".format(
+                        domain
+                    )
+                )
+            return SimpleSalesforce(
+                consumer_key=self.configuration["client_id"],
+                consumer_secret=self.configuration["client_secret"],
+                domain=domain,
+                version=self.configuration.get("api_version", DEFAULT_API_VERSION),
+            )
+
+        if not self.configuration.get("username") or not self.configuration.get("password"):
+            raise Exception(
+                "Missing Salesforce credentials: set username and password, or client_id, client_secret and domain"
+            )
         sf = SimpleSalesforce(
             username=self.configuration["username"],
             password=self.configuration["password"],
-            security_token=self.configuration["token"],
+            security_token=self.configuration.get("token", ""),
             domain="test" if self.configuration.get("sandbox", False) else None,
             version=self.configuration.get("api_version", DEFAULT_API_VERSION),
             client_id="Redash",
