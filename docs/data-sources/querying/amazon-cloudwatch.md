@@ -79,6 +79,8 @@ queryString:
   | sort @timestamp desc
 ```
 
+Redash waits about three minutes for a query to finish. If it gives up, or if you cancel the query, it tries to stop the query in AWS so that it does not keep scanning logs. This needs the `logs:StopQuery` permission. The query may keep running in AWS if the stop request fails, or if Redash is interrupted while starting the query.
+
 ### Helpful Links
 
 - [Query Syntax](https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/logs.html#CloudWatchLogs.Client.start_query).
