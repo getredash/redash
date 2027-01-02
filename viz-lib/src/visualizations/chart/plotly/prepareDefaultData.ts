@@ -112,6 +112,7 @@ function prepareSeries(series: any, options: any, numSeries: any, additionalOpti
       };
 
   const sourceData = new Map();
+  const sourceItems: any[] = [];
   const xValues: any[] = [];
   const yValues: any[] = [];
 
@@ -139,7 +140,7 @@ function prepareSeries(series: any, options: any, numSeries: any, additionalOpti
       }
     }
 
-    sourceData.set(x, {
+    const item = {
       x,
       y,
       yError,
@@ -147,7 +148,9 @@ function prepareSeries(series: any, options: any, numSeries: any, additionalOpti
       yPercent: null, // will be updated later
       row,
       index: xValues.length,
-    });
+    };
+    sourceData.set(x, item);
+    sourceItems.push(item);
     xValues.push(x);
     yValues.push(y);
     yErrorValues.push(yError);
@@ -169,6 +172,7 @@ function prepareSeries(series: any, options: any, numSeries: any, additionalOpti
     },
     yaxis: seriesYAxis,
     sourceData,
+    sourceItems,
   };
 
   additionalOptions = { ...additionalOptions, seriesColor, data };
