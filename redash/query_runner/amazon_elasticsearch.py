@@ -11,6 +11,8 @@ except ImportError:
 
 
 class AmazonElasticsearchService(ElasticSearch2):
+    url_config_key = "server"
+
     @classmethod
     def name(cls):
         return "Amazon Elasticsearch Service"
