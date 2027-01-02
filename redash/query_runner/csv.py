@@ -76,7 +76,8 @@ class CSV(BaseQueryRunner):
                 {
                     "pandas_type": np.datetime64,
                     "redash_type": "datetime",
-                    "to_redash": lambda x: x.strftime("%Y-%m-%d %H:%M:%S"),
+                    # Blank cells are NaT, which has no strftime.
+                    "to_redash": lambda x: None if pd.isna(x) else x.strftime("%Y-%m-%d %H:%M:%S"),
                 },
                 {"pandas_type": np.bool_, "redash_type": "boolean"},
                 {"pandas_type": np.object_, "redash_type": "string"},
