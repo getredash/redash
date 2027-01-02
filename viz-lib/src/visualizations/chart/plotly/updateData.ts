@@ -48,7 +48,7 @@ function formatValue(value: any, axis: any, options: any) {
   return normalizeValue(value, axisType, options.dateTimeFormat);
 }
 
-function updateSeriesText(seriesList: any, options: any) {
+function updateSeriesText(seriesList: any, options: any, useUnifiedXAxis = false) {
   const formatNumber = createNumberFormatter(options.numberFormat);
   const formatPercent = createNumberFormatter(options.percentFormat);
   const formatText = createTextFormatter(options);
@@ -61,11 +61,12 @@ function updateSeriesText(seriesList: any, options: any) {
     series.text = [];
     series.hover = [];
     const xValues = options.globalSeriesType === "pie" ? series.labels : series.x;
-    xValues.forEach((x: any) => {
+    xValues.forEach((x: any, index: number) => {
       const text = {
         "@@name": series.name,
       };
-      const item = series.sourceData.get(x) || { x, y: defaultY, row: { x, y: defaultY } };
+      const item = (!useUnifiedXAxis && series.sourceItems?.[index]) ||
+        series.sourceData.get(x) || { x, y: defaultY, row: { x, y: defaultY } };
 
       const yValueIsAny = includes(["bubble", "scatter"], seriesOptions.type);
 
@@ -170,8 +171,10 @@ function updatePieData(seriesList: any, options: any) {
 function updateLineAreaData(seriesList: any, options: any) {
   // Apply "percent values" modification
   updatePercentValues(seriesList, options);
+  let useUnifiedXAxis = false;
   if (options.series.stacking) {
     updateUnifiedXAxisValues(seriesList, options);
+    useUnifiedXAxis = true;
 
     // Calculate cumulative value for each x tick
     const cumulativeValues = {};
@@ -191,25 +194,28 @@ function updateLineAreaData(seriesList: any, options: any) {
   } else {
     if (shouldUseUnifiedXAxis(options)) {
       updateUnifiedXAxisValues(seriesList, options);
+      useUnifiedXAxis = true;
     }
   }
 
   // Finally - update text labels
-  updateSeriesText(seriesList, options);
+  updateSeriesText(seriesList, options, useUnifiedXAxis);
 }
 
 function updateDefaultData(seriesList: any, options: any) {
   // Apply "percent values" modification
   updatePercentValues(seriesList, options);
 
+  let useUnifiedXAxis = false;
   if (!options.series.stacking) {
     if (shouldUseUnifiedXAxis(options)) {
       updateUnifiedXAxisValues(seriesList, options);
+      useUnifiedXAxis = true;
     }
   }
 
   // Finally - update text labels
-  updateSeriesText(seriesList, options);
+  updateSeriesText(seriesList, options, useUnifiedXAxis);
 }
 
 export default function updateData(seriesList: any, options: any) {
